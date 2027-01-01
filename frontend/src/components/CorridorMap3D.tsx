@@ -120,6 +120,7 @@ function buildCheckpointsGeoJSON(route: RouteOption | undefined): GeoJSONFeature
         color: RISK_COLORS[cp.risk.level].solid,
         score: cp.risk.score,
         escalationReason: cp.risk.escalationReason ?? '',
+        highProfileAdvisory: cp.risk.highProfileAdvisory ?? '',
         lat: cp.lat,
         lng: cp.lng,
       },
@@ -419,10 +420,23 @@ export function CorridorMap3D({
         type: 'circle',
         source: 'corridor-checkpoints',
         paint: {
-          'circle-radius': ['case', ['>=', ['get', 'score'], 3], 6.5, 4.5],
+          'circle-radius': [
+            'case',
+            ['==', ['get', 'index'], -1], 9.5,
+            ['>=', ['get', 'score'], 3], 6.5,
+            4.5,
+          ],
           'circle-color': ['get', 'color'],
-          'circle-stroke-color': '#FFFFFF',
-          'circle-stroke-width': 1.8,
+          'circle-stroke-color': [
+            'case',
+            ['==', ['get', 'index'], -1], '#0F172A',
+            '#FFFFFF',
+          ],
+          'circle-stroke-width': [
+            'case',
+            ['==', ['get', 'index'], -1], 3,
+            1.8,
+          ],
         },
       })
 
@@ -485,6 +499,10 @@ export function CorridorMap3D({
         const lat = Number(p.lat).toFixed(4)
         const lng = Number(p.lng).toFixed(4)
 
+        const advisoryHtml = p.highProfileAdvisory
+          ? `<div style="margin-top:7px;padding:5px 8px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:3px;font-size:10.5px;line-height:1.35;color:#1e40af;">${p.highProfileAdvisory}</div>`
+          : ''
+
         popupRef.current?.remove()
         popupRef.current = new maplibregl.Popup({
           offset: 12,
@@ -510,6 +528,7 @@ export function CorridorMap3D({
               <div style="margin-top:8px;font-size:11.5px;line-height:1.35;color:${rc.text};font-weight:500;">
                 ${advice}
               </div>
+              ${advisoryHtml}
               ${sharedHtml}
             </div>`,
           )
@@ -538,23 +557,23 @@ export function CorridorMap3D({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Fit bounds when origin/destination changes
+  // Fit bounds when origin/destination or route geometry changes
   useEffect(() => {
     const map = mapRef.current
     if (!map || routes.length === 0) return
-    const key = `${origin.id}-${destination.id}`
+    const key = `${origin.lat.toFixed(2)},${origin.lng.toFixed(2)}-${destination.lat.toFixed(2)},${destination.lng.toFixed(2)}`
     if (lastBoundsKeyRef.current === key) return
     lastBoundsKeyRef.current = key
 
     const bounds = new maplibregl.LngLatBounds()
     for (const r of routes) for (const p of r.geometry) bounds.extend([p.lng, p.lat])
     map.fitBounds(bounds, {
-      padding: { top: 64, right: 64, bottom: 132, left: 64 },
+      padding: { top: 68, right: 68, bottom: 138, left: 68 },
       pitch: is3D ? 42 : 0,
       bearing: is3D ? -8 : 0,
-      duration: 900,
+      duration: 850,
     })
-  }, [origin.id, destination.id, routes, is3D])
+  }, [origin.lat, origin.lng, destination.lat, destination.lng, routes, is3D])
 
   useEffect(() => {
     const map = mapRef.current
@@ -633,12 +652,113 @@ export function CorridorMap3D({
     }
   }, [routes, selectedRouteId, forecastHour, followTruck, isPlaying])
 
+  // Clear stale popup whenever routes, selected route, endpoints, or load changes
+  useEffect(() => {
+    popupRef.current?.remove()
+    popupRef.current = null
+  }, [origin.id, destination.id, selectedRouteId, routes, loadWeightLb])
+
+  // Visually highlight active checkpoint & sync popup card when clicked from the table
   useEffect(() => {
     const map = mapRef.current
-    if (!map || activeCheckpointIndex === null) return
+    if (!map || !mapLoadedRef.current) return
+
+    const activeIdx = activeCheckpointIndex ?? -1
+    if (map.getLayer('corridor-checkpoints-circle')) {
+      map.setPaintProperty('corridor-checkpoints-circle', 'circle-radius', [
+        'case',
+        ['==', ['get', 'index'], activeIdx], 9.5,
+        ['>=', ['get', 'score'], 3], 6.5,
+        4.5,
+      ])
+      map.setPaintProperty('corridor-checkpoints-circle', 'circle-stroke-color', [
+        'case',
+        ['==', ['get', 'index'], activeIdx], '#0F172A',
+        '#FFFFFF',
+      ])
+      map.setPaintProperty('corridor-checkpoints-circle', 'circle-stroke-width', [
+        'case',
+        ['==', ['get', 'index'], activeIdx], 3,
+        1.8,
+      ])
+    }
+
+    if (activeCheckpointIndex === null) {
+      popupRef.current?.remove()
+      popupRef.current = null
+      return
+    }
+
     const active = routes.find((r) => r.id === selectedRouteId) ?? routes[0]
     const cp = active?.checkpoints.find((c) => c.index === activeCheckpointIndex)
-    if (!cp) return
+    if (!cp || !active) {
+      popupRef.current?.remove()
+      popupRef.current = null
+      return
+    }
+
+    const rc = RISK_COLORS[cp.risk.level]
+    const advice = describeCheckpointAction(cp, loadWeightRef.current)
+    const shared = findSharedCorridorComparisons(cp, active.id, routesRef.current)
+    const sharedHtml =
+      shared.length > 0
+        ? `<div style="margin-top:8px;padding:7px 8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:3px;">
+            <div style="font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:600;color:#64748b;letter-spacing:0.04em;margin-bottom:3px;">
+              SAME HIGHWAY ON OTHER ROUTES (ETA SHIFT)
+            </div>
+            ${shared
+              .map((s) => {
+                const sign = s.deltaHours > 0 ? `+${s.deltaHours}h later` : s.deltaHours < 0 ? `${Math.abs(s.deltaHours)}h earlier` : 'same time'
+                const precip =
+                  s.snowInHr >= 0.2
+                    ? ` · ${s.snowInHr.toFixed(1)}" snow`
+                    : s.rainInHr >= 0.05
+                      ? ` · ${s.rainInHr.toFixed(2)}" rain`
+                      : ''
+                return `<div style="display:flex;justify-content:space-between;gap:8px;font-size:10.5px;line-height:1.45;font-family:'JetBrains Mono',monospace;">
+                  <span style="color:#0f172a;"><strong>${s.code}</strong>: <span style="color:${s.color};font-weight:600;">${s.windMph} mph${precip}</span></span>
+                  <span style="color:#64748b;white-space:nowrap;">${sign}</span>
+                </div>`
+              })
+              .join('')}
+          </div>`
+        : ''
+
+    const advisoryHtml = cp.risk.highProfileAdvisory
+      ? `<div style="margin-top:7px;padding:5px 8px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:3px;font-size:10.5px;line-height:1.35;color:#1e40af;">${cp.risk.highProfileAdvisory}</div>`
+      : ''
+
+    popupRef.current?.remove()
+    popupRef.current = new maplibregl.Popup({
+      offset: 12,
+      closeButton: false,
+      maxWidth: '310px',
+    })
+      .setLngLat([cp.lng, cp.lat])
+      .setHTML(
+        `<div style="min-width:262px;padding:12px 14px;color:#0f172a;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px;">
+            <span style="font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:600;">MI ${cp.mileMarker} · T+${cp.etaOffsetHours.toFixed(1)}h</span>
+            <span style="font-size:10px;font-weight:600;letter-spacing:0.04em;padding:2px 6px;border-radius:3px;background:${rc.tintBg};color:${rc.text};border:1px solid ${rc.border};">${rc.shortLabel}</span>
+          </div>
+          <div style="font-size:13px;font-weight:600;margin-bottom:1px;">${cp.locationLabel}</div>
+          <div style="font-family:'JetBrains Mono',monospace;font-size:10.5px;color:#64748b;margin-bottom:8px;">
+            ETA ${formatEtaTime(cp.etaIso)} · ${cp.lat.toFixed(4)}, ${cp.lng.toFixed(4)}
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;padding:7px 0;border-top:1px solid #e2e8f0;border-bottom:1px solid #e2e8f0;font-family:'JetBrains Mono',monospace;font-size:11px;">
+            <div><span style="display:block;font-size:9px;color:#64748b;">WIND</span><strong>${Math.round(cp.weather.windMph)} mph</strong></div>
+            <div><span style="display:block;font-size:9px;color:#64748b;">RAIN</span><strong>${cp.weather.rainInHr.toFixed(2)}"</strong></div>
+            <div><span style="display:block;font-size:9px;color:#64748b;">SNOW</span><strong>${cp.weather.snowInHr.toFixed(1)}"</strong></div>
+          </div>
+          <div style="margin-top:8px;font-size:11.5px;line-height:1.35;color:${rc.text};font-weight:500;">
+            ${advice}
+          </div>
+          ${advisoryHtml}
+          ${sharedHtml}
+        </div>`,
+      )
+      .addTo(map)
+
     map.easeTo({ center: [cp.lng, cp.lat], duration: 500 })
   }, [activeCheckpointIndex, routes, selectedRouteId])
 

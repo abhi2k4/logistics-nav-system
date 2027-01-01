@@ -4,15 +4,22 @@ from django.urls import include, path
 
 
 def _json_400(request, exception=None):
-    return JsonResponse({"error": {"code": "BAD_REQUEST", "message": "Invalid request."}}, status=400)
+    return JsonResponse(
+        {"error": {"code": "BAD_REQUEST", "message": "Invalid request."}}, status=400
+    )
 
 
 def _json_404(request, exception=None):
-    return JsonResponse({"error": {"code": "NOT_FOUND", "message": "Endpoint not found."}}, status=404)
+    return JsonResponse(
+        {"error": {"code": "NOT_FOUND", "message": "Endpoint not found."}}, status=404
+    )
 
 
 def _json_500(request):
-    return JsonResponse({"error": {"code": "INTERNAL_ERROR", "message": "Unexpected server error."}}, status=500)
+    return JsonResponse(
+        {"error": {"code": "INTERNAL_ERROR", "message": "Unexpected server error."}},
+        status=500,
+    )
 
 
 handler400 = _json_400

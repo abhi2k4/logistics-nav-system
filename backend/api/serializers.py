@@ -8,7 +8,9 @@ class RouteRequestSerializer(serializers.Serializer):
     destination = serializers.CharField(max_length=250)
     departureIso = serializers.DateTimeField()
     loadWeightLb = serializers.FloatField(min_value=0, max_value=200_000)
-    truckLengthFt = serializers.FloatField(min_value=16, max_value=80, default=53.0, required=False)
+    truckLengthFt = serializers.FloatField(
+        min_value=16, max_value=80, default=53.0, required=False
+    )
     sampleIntervalMiles = serializers.ChoiceField(choices=[10, 25, 50], default=25)
 
 
@@ -21,4 +23,6 @@ class HeatmapRequestSerializer(serializers.Serializer):
     coords = HeatmapPointInputSerializer(many=True, allow_empty=False)
     departureIso = serializers.DateTimeField()
     loadWeightLb = serializers.FloatField(min_value=0, max_value=200_000)
-    truckLengthFt = serializers.FloatField(min_value=16, max_value=80, default=53.0, required=False)
+    truckLengthFt = serializers.FloatField(
+        min_value=16, max_value=80, default=53.0, required=False
+    )

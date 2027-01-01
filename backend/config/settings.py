@@ -17,6 +17,7 @@ load_dotenv(BASE_DIR / ".env")
 SECRET_KEY = os.environ.get("SECRET_KEY")
 if not SECRET_KEY:
     from django.core.exceptions import ImproperlyConfigured
+
     raise ImproperlyConfigured(
         "SECRET_KEY environment variable is not set. "
         "Copy backend/.env.example to backend/.env and set a value."

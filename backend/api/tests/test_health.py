@@ -41,18 +41,39 @@ def test_routes_returns_ranked_payload(client):
     fake_origin = GeocodedPlace("Chicago, IL", "Chicago, IL", 41.88, -87.63)
     fake_dest = GeocodedPlace("Denver, CO", "Denver, CO", 39.74, -104.99)
     fake_routes = [
-        RawRoute("r1", "I-80", "I-80", "North", 100.0, 3600.0, [Coordinate(41.88, -87.63), Coordinate(39.74, -104.99)]),
-        RawRoute("r2", "I-70", "I-70", "South", 110.0, 4200.0, [Coordinate(41.88, -87.63), Coordinate(39.74, -104.99)]),
+        RawRoute(
+            "r1",
+            "I-80",
+            "I-80",
+            "North",
+            100.0,
+            3600.0,
+            [Coordinate(41.88, -87.63), Coordinate(39.74, -104.99)],
+        ),
+        RawRoute(
+            "r2",
+            "I-70",
+            "I-70",
+            "South",
+            110.0,
+            4200.0,
+            [Coordinate(41.88, -87.63), Coordinate(39.74, -104.99)],
+        ),
     ]
 
     with (
-        patch("api.services.planner.geocode_place", side_effect=[fake_origin, fake_dest]),
+        patch(
+            "api.services.planner.geocode_place", side_effect=[fake_origin, fake_dest]
+        ),
         patch("api.services.planner.fetch_three_routes", return_value=fake_routes),
         patch(
             "api.services.planner.fetch_batched_weather",
             side_effect=lambda q: [WeatherReading(12.0, 0.0, 0.0, 50.0) for _ in q],
         ),
-        patch("api.services.heatmap.fetch_batched_weather", side_effect=lambda q: [WeatherReading(18.0, 0.0, 0.0, 48.0) for _ in q]),
+        patch(
+            "api.services.heatmap.fetch_batched_weather",
+            side_effect=lambda q: [WeatherReading(18.0, 0.0, 0.0, 48.0) for _ in q],
+        ),
     ):
         response = client.post(
             "/api/routes/",

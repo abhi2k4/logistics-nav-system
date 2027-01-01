@@ -43,6 +43,7 @@ export interface EvaluatedRisk {
   dominantFactor: WeatherConditionKind
   loadEscalated: boolean
   escalationReason: string | null
+  highProfileAdvisory?: string | null
 }
 
 export interface Checkpoint {
@@ -70,6 +71,7 @@ export interface RouteBreakdown {
   peakRainInHr: number
   peakSnowInHr: number
   dominantWeather: WeatherConditionKind
+  highProfileAdvisoryCount?: number
 }
 
 export interface RouteOption {

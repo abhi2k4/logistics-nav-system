@@ -72,7 +72,9 @@ def geocode_place(query: str) -> GeocodedPlace:
     )
 
 
-def _downsample(coords: list[Coordinate], max_points: int = MAX_GEOMETRY_POINTS) -> list[Coordinate]:
+def _downsample(
+    coords: list[Coordinate], max_points: int = MAX_GEOMETRY_POINTS
+) -> list[Coordinate]:
     if len(coords) <= max_points:
         return coords
     step = (len(coords) - 1) / (max_points - 1)
@@ -110,7 +112,9 @@ def _parse_osrm_route(
     via_summary: str,
 ) -> RawRoute:
     coords_raw = route_data["geometry"]["coordinates"]
-    geometry = _downsample([Coordinate(lat=float(lat), lng=float(lng)) for lng, lat in coords_raw])
+    geometry = _downsample(
+        [Coordinate(lat=float(lat), lng=float(lng)) for lng, lat in coords_raw]
+    )
     distance_miles = round(float(route_data["distance"]) / METERS_PER_MILE, 1)
     duration_sec = float(route_data["duration"])
     return RawRoute(
@@ -124,7 +128,9 @@ def _parse_osrm_route(
     )
 
 
-def fetch_three_routes(origin: GeocodedPlace, destination: GeocodedPlace) -> list[RawRoute]:
+def fetch_three_routes(
+    origin: GeocodedPlace, destination: GeocodedPlace
+) -> list[RawRoute]:
     """Fetch 3 distinct drivable highway route options using OSRM."""
     start = Coordinate(origin.lat, origin.lng)
     end = Coordinate(destination.lat, destination.lng)
@@ -132,9 +138,19 @@ def fetch_three_routes(origin: GeocodedPlace, destination: GeocodedPlace) -> lis
     osrm_routes = _call_osrm([start, end], alternatives=True)
     parsed: list[RawRoute] = []
     labels = [
-        ("primary", "Primary Corridor", "ALT-1", f"Direct route {origin.label} → {destination.label}"),
+        (
+            "primary",
+            "Primary Corridor",
+            "ALT-1",
+            f"Direct route {origin.label} → {destination.label}",
+        ),
         ("alt-1", "Alternate Corridor", "ALT-2", "Secondary highway alternative"),
-        ("alt-2", "Bypass Corridor", "ALT-3", "Detour corridor bypassing primary weather"),
+        (
+            "alt-2",
+            "Bypass Corridor",
+            "ALT-3",
+            "Detour corridor bypassing primary weather",
+        ),
     ]
 
     for idx, data in enumerate(osrm_routes[:3]):
@@ -170,9 +186,16 @@ def fetch_three_routes(origin: GeocodedPlace, destination: GeocodedPlace) -> lis
                     mid_lng + sign * unit_perp_lng * norm * offset,
                 )
                 detour_data = _call_osrm([start, via_pt, end], alternatives=False)[0]
-                candidate = _parse_osrm_route(detour_data, rid, name, code, f"Via {code} bypass corridor")
-                is_duplicate = any(abs(candidate.distance_miles - r.distance_miles) < 2.0 for r in parsed)
-                avg_mph = candidate.distance_miles / max(0.1, candidate.duration_sec / 3600.0)
+                candidate = _parse_osrm_route(
+                    detour_data, rid, name, code, f"Via {code} bypass corridor"
+                )
+                is_duplicate = any(
+                    abs(candidate.distance_miles - r.distance_miles) < 2.0
+                    for r in parsed
+                )
+                avg_mph = candidate.distance_miles / max(
+                    0.1, candidate.duration_sec / 3600.0
+                )
                 is_sane_highway = (
                     avg_mph >= 38.0
                     and candidate.distance_miles <= primary_miles * 1.55

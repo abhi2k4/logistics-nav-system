@@ -31,8 +31,18 @@ export function CheckpointDataTable({
   activeCheckpointIndex,
   onSelectCheckpoint,
 }: CheckpointDataTableProps) {
-  const [filterMode, setFilterMode] = useState<'hazards' | 'all'>('hazards')
+  // Scope user's filter preference to the active route so switching routes auto-resets cleanly
+  const [filterChoice, setFilterChoice] = useState<{ routeId: string; mode: 'hazards' | 'all' } | null>(null)
   const hazardCps = route.checkpoints.filter((c) => c.risk.score >= 1)
+  const filterMode: 'hazards' | 'all' =
+    filterChoice && filterChoice.routeId === route.id
+      ? filterChoice.mode
+      : hazardCps.length > 0
+        ? 'hazards'
+        : 'all'
+  const setFilterMode = (mode: 'hazards' | 'all') =>
+    setFilterChoice({ routeId: route.id, mode })
+
   const visibleCps =
     filterMode === 'hazards' && hazardCps.length > 0
       ? hazardCps
@@ -117,6 +127,7 @@ export function CheckpointDataTable({
                       <Typography variant="caption" sx={{ fontFamily: 'var(--font-data)', fontSize: 10, color: 'text.secondary' }}>
                         {formatEtaTime(cp.etaIso)}
                         {cp.risk.loadEscalated ? ' · LOAD RULE' : ''}
+                        {cp.risk.highProfileAdvisory ? ' · HIGH-PROFILE' : ''}
                       </Typography>
                     </TableCell>
                     <TableCell align="right" sx={{ fontFamily: 'var(--font-data)', fontSize: 11.5, px: 0.75, py: 0.9, whiteSpace: 'nowrap' }}>

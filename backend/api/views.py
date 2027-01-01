@@ -25,7 +25,9 @@ class RoutesView(APIView):
     def post(self, request):
         serializer = RouteRequestSerializer(data=request.data)
         if not serializer.is_valid():
-            return _error_response("INVALID_REQUEST", str(serializer.errors), status.HTTP_400_BAD_REQUEST)
+            return _error_response(
+                "INVALID_REQUEST", str(serializer.errors), status.HTTP_400_BAD_REQUEST
+            )
         data = serializer.validated_data
         try:
             payload = plan_weather_routes(
@@ -45,7 +47,9 @@ class HeatmapView(APIView):
     def post(self, request):
         serializer = HeatmapRequestSerializer(data=request.data)
         if not serializer.is_valid():
-            return _error_response("INVALID_REQUEST", str(serializer.errors), status.HTTP_400_BAD_REQUEST)
+            return _error_response(
+                "INVALID_REQUEST", str(serializer.errors), status.HTTP_400_BAD_REQUEST
+            )
         data = serializer.validated_data
         coords = [Coordinate(lat=c["lat"], lng=c["lng"]) for c in data["coords"]]
         try:

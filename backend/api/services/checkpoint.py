@@ -1,8 +1,8 @@
 """Geometry interpolation for ETA-synced route checkpoints."""
 
+import math
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-import math
 
 EARTH_RADIUS_MILES = 3958.7613
 
@@ -29,14 +29,19 @@ def haversine_miles(a: Coordinate, b: Coordinate) -> float:
     lat2 = math.radians(b.lat)
     dlat = math.radians(b.lat - a.lat)
     dlng = math.radians(b.lng - a.lng)
-    s = math.sin(dlat / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(dlng / 2) ** 2
+    s = (
+        math.sin(dlat / 2) ** 2
+        + math.cos(lat1) * math.cos(lat2) * math.sin(dlng / 2) ** 2
+    )
     return 2.0 * EARTH_RADIUS_MILES * math.atan2(math.sqrt(s), math.sqrt(1.0 - s))
 
 
 def _cumulative_distances(geometry: list[Coordinate]) -> list[float]:
     cumulative = [0.0]
     for i in range(1, len(geometry)):
-        cumulative.append(cumulative[-1] + haversine_miles(geometry[i - 1], geometry[i]))
+        cumulative.append(
+            cumulative[-1] + haversine_miles(geometry[i - 1], geometry[i])
+        )
     return cumulative
 
 

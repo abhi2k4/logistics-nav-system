@@ -98,6 +98,29 @@ def test_missing_weather_returns_unknown_never_skipped():
     assert res.level == RiskLevel.UNKNOWN
 
 
+def test_high_profile_advisory_is_non_scoring():
+    # 53 ft + 28 mph -> advisory present, official PDF level remains MODERATE (score 1)
+    long_rig = classify_risk(
+        WeatherReading(28.0, 0.0, 0.0), load_weight_lbs=18_000, truck_length_ft=53.0
+    )
+    assert long_rig.level == RiskLevel.MODERATE
+    assert long_rig.score == 1
+    assert long_rig.high_profile_advisory is not None
+    assert "light 53 ft" in long_rig.high_profile_advisory
+
+    # 48 ft + 28 mph -> no high-profile advisory
+    short_rig = classify_risk(
+        WeatherReading(28.0, 0.0, 0.0), load_weight_lbs=18_000, truck_length_ft=48.0
+    )
+    assert short_rig.high_profile_advisory is None
+
+    # 53 ft + 24.9 mph -> below Moderate wind threshold, no advisory
+    calm = classify_risk(
+        WeatherReading(24.9, 0.0, 0.0), load_weight_lbs=18_000, truck_length_ft=53.0
+    )
+    assert calm.high_profile_advisory is None
+
+
 def test_route_ranking_tie_breaking():
     def summary(nt=0, sev=0, hi=0, avg=0.0):
         return RouteSummary(
@@ -115,8 +138,18 @@ def test_route_ranking_tie_breaking():
             dominant_weather="clear",
         )
 
-    assert route_sort_key(summary(nt=0, sev=50), 10_000) < route_sort_key(summary(nt=10, sev=0), 1_000)
-    assert route_sort_key(summary(sev=0, hi=100), 10_000) < route_sort_key(summary(sev=25, hi=0), 5_000)
-    assert route_sort_key(summary(hi=25, avg=0.9), 10_000) < route_sort_key(summary(hi=50, avg=0.2), 5_000)
-    assert route_sort_key(summary(hi=25, avg=0.3), 10_000) < route_sort_key(summary(hi=25, avg=0.5), 5_000)
-    assert route_sort_key(summary(hi=25, avg=0.3), 5_000) < route_sort_key(summary(hi=25, avg=0.3), 6_000)
+    assert route_sort_key(summary(nt=0, sev=50), 10_000) < route_sort_key(
+        summary(nt=10, sev=0), 1_000
+    )
+    assert route_sort_key(summary(sev=0, hi=100), 10_000) < route_sort_key(
+        summary(sev=25, hi=0), 5_000
+    )
+    assert route_sort_key(summary(hi=25, avg=0.9), 10_000) < route_sort_key(
+        summary(hi=50, avg=0.2), 5_000
+    )
+    assert route_sort_key(summary(hi=25, avg=0.3), 10_000) < route_sort_key(
+        summary(hi=25, avg=0.5), 5_000
+    )
+    assert route_sort_key(summary(hi=25, avg=0.3), 5_000) < route_sort_key(
+        summary(hi=25, avg=0.3), 6_000
+    )

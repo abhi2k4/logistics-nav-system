@@ -38,14 +38,14 @@ function App() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
 
-  const [origin, setOrigin] = useState(() => searchParams.get('origin') || 'Chicago, IL')
-  const [destination, setDestination] = useState(() => searchParams.get('destination') || 'Denver, CO')
+  const [origin, setOrigin] = useState(() => searchParams.get('origin') || 'Reno, NV')
+  const [destination, setDestination] = useState(() => searchParams.get('destination') || 'Los Angeles, CA')
   const [departureLocal, setDepartureLocal] = useState(
     () => searchParams.get('dep') || getDefaultDepartureLocal(),
   )
   const [loadWeightLb, setLoadWeightLb] = useState(() => {
     const parsed = Number(searchParams.get('load'))
-    return Number.isFinite(parsed) && parsed >= 5000 && parsed <= 48000 ? parsed : 38_000
+    return Number.isFinite(parsed) && parsed >= 5000 && parsed <= 48000 ? parsed : 42_000
   })
   const [truckLengthFt, setTruckLengthFt] = useState(() => {
     const parsed = Number(searchParams.get('length'))
@@ -129,6 +129,8 @@ function App() {
         interval: reqInterval,
       })
       navigate(`/routes?${qs}`)
+      setActiveCheckpointIndex(null)
+      setIsPlaying(false)
 
       routeMutation.mutate({
         origin: reqOrigin,
@@ -182,10 +184,26 @@ function App() {
     return () => window.clearInterval(id)
   }, [isPlaying, speed])
 
+  const handleChangeLoadWeight = useCallback((val: number) => {
+    setLoadWeightLb(val)
+    setActiveCheckpointIndex(null)
+  }, [])
+
+  const handleChangeInterval = useCallback((val: SampleIntervalMiles) => {
+    setSampleIntervalMiles(val)
+    setActiveCheckpointIndex(null)
+  }, [])
+
+  const handleChangeDeparture = useCallback((val: string) => {
+    setDepartureLocal(val)
+    setActiveCheckpointIndex(null)
+  }, [])
+
   const handlePickPreset = (preset: CorridorPreset) => {
     setOrigin(preset.origin)
     setDestination(preset.destination)
     setLoadWeightLb(preset.defaultLoadLb)
+    setActiveCheckpointIndex(null)
     runDispatch({
       origin: preset.origin,
       destination: preset.destination,
@@ -238,10 +256,10 @@ function App() {
         setOrigin(destination)
         setDestination(origin)
       }}
-      onChangeDeparture={setDepartureLocal}
-      onChangeLoadWeight={setLoadWeightLb}
+      onChangeDeparture={handleChangeDeparture}
+      onChangeLoadWeight={handleChangeLoadWeight}
       onChangeTruckLength={setTruckLengthFt}
-      onChangeInterval={setSampleIntervalMiles}
+      onChangeInterval={handleChangeInterval}
       onSubmit={() => runDispatch()}
       onPickPreset={handlePickPreset}
       onOpenRules={() => setRulesOpen(true)}
@@ -273,9 +291,9 @@ function App() {
           setOrigin(destination)
           setDestination(origin)
         }}
-        onChangeDeparture={setDepartureLocal}
-        onChangeLoadWeight={setLoadWeightLb}
-        onChangeInterval={setSampleIntervalMiles}
+        onChangeDeparture={handleChangeDeparture}
+        onChangeLoadWeight={handleChangeLoadWeight}
+        onChangeInterval={handleChangeInterval}
         onSubmit={() => runDispatch()}
         onPickPreset={handlePickPreset}
         onOpenRules={() => setRulesOpen(true)}
@@ -365,6 +383,19 @@ function App() {
                   <p style={{ fontSize: 11.5, lineHeight: 1.4, color: 'var(--ink-secondary)' }}>
                     {verdict.detail}
                   </p>
+                  {(selectedRoute.breakdown.highProfileAdvisoryCount ?? 0) > 0 && (
+                    <p
+                      className="font-data"
+                      style={{
+                        fontSize: 10,
+                        fontWeight: 600,
+                        color: '#1E40AF',
+                        marginTop: 4,
+                      }}
+                    >
+                      HIGH-PROFILE ADVISORY · {selectedRoute.breakdown.highProfileAdvisoryCount} checkpoint{selectedRoute.breakdown.highProfileAdvisoryCount === 1 ? '' : 's'} ({plan.truckLengthFt ?? truckLengthFt} ft rig in ≥25 mph wind — non-scoring)
+                    </p>
+                  )}
                 </div>
 
                 <img

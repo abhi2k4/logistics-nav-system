@@ -62,6 +62,7 @@ class RiskResult:
     dominant_factor: str
     load_override: bool
     escalation_reason: str | None
+    high_profile_advisory: str | None = None
 
 
 @dataclass(frozen=True)
@@ -78,6 +79,7 @@ class RouteSummary:
     peak_rain_in_hr: float
     peak_snow_in_hr: float
     dominant_weather: str
+    high_profile_advisory_count: int = 0
 
 
 def classify_wind_risk(wind_mph: float) -> RiskLevel:
@@ -126,7 +128,11 @@ def classify_risk(
     truck_length_ft: float = 53.0,
 ) -> RiskResult:
     """Apply Spotter PDF thresholds and load-weight wind overrides."""
-    if reading.wind_mph is None or reading.rain_in_hr is None or reading.snow_in_hr is None:
+    if (
+        reading.wind_mph is None
+        or reading.rain_in_hr is None
+        or reading.snow_in_hr is None
+    ):
         return RiskResult(
             level=RiskLevel.UNKNOWN,
             base_level=RiskLevel.UNKNOWN,
@@ -153,7 +159,10 @@ def classify_risk(
         level = RiskLevel.NO_TRAVEL
         reason = f"Wind {round(reading.wind_mph)} mph (≥55 mph limit for any load)"
     # 45–54 mph + >30,000 lb -> No Travel (assessment PDF, Load Rules)
-    elif reading.wind_mph >= WIND_SEVERE_MPH and load_weight_lbs > LOAD_NO_TRAVEL_WIND_LBS:
+    elif (
+        reading.wind_mph >= WIND_SEVERE_MPH
+        and load_weight_lbs > LOAD_NO_TRAVEL_WIND_LBS
+    ):
         load_override = RISK_SCORE[level] < RISK_SCORE[RiskLevel.NO_TRAVEL]
         level = RiskLevel.NO_TRAVEL
         reason = (
@@ -186,6 +195,21 @@ def classify_risk(
     elif reading.wind_mph >= 15.0:
         dominant_factor = "wind"
 
+    # Non-scoring high-profile wind advisory for ≥53 ft trailers (never alters PDF risk level/score)
+    high_profile_advisory: str | None = None
+    if truck_length_ft >= 53.0 and reading.wind_mph >= WIND_MODERATE_MPH:
+        sail_area = round(truck_length_ft * 8.5)
+        if load_weight_lbs < 20_000:
+            high_profile_advisory = (
+                f"High-profile advisory: light {int(truck_length_ft)} ft rig "
+                f"(~{sail_area} sq ft) is extra sensitive to {round(reading.wind_mph)} mph gusts."
+            )
+        else:
+            high_profile_advisory = (
+                f"High-profile advisory: {int(truck_length_ft)} ft rig "
+                f"(~{sail_area} sq ft) in {round(reading.wind_mph)} mph crosswinds."
+            )
+
     return RiskResult(
         level=level,
         base_level=base_level,
@@ -196,10 +220,13 @@ def classify_risk(
         dominant_factor=dominant_factor,
         load_override=load_override,
         escalation_reason=reason,
+        high_profile_advisory=high_profile_advisory,
     )
 
 
-def summarize_route_risk(scored_segments: list[tuple[float, WeatherReading, RiskResult]]) -> RouteSummary:
+def summarize_route_risk(
+    scored_segments: list[tuple[float, WeatherReading, RiskResult]],
+) -> RouteSummary:
     """Aggregate checkpoint risk exposure weighted by segment mileage."""
     buckets = {
         RiskLevel.LOW: 0.0,
@@ -215,10 +242,13 @@ def summarize_route_risk(scored_segments: list[tuple[float, WeatherReading, Risk
     peak_wind = 0.0
     peak_rain = 0.0
     peak_snow = 0.0
+    advisory_count = 0
     factor_weights = {"clear": 0.0, "wind": 0.0, "rain": 0.0, "snow": 0.0}
 
     for miles, reading, risk in scored_segments:
         buckets[risk.level] += miles
+        if risk.high_profile_advisory:
+            advisory_count += 1
         if risk.level != RiskLevel.UNKNOWN:
             weighted_score += risk.score * miles
             known_miles += miles
@@ -227,7 +257,11 @@ def summarize_route_risk(scored_segments: list[tuple[float, WeatherReading, Risk
             peak_wind = max(peak_wind, reading.wind_mph or 0.0)
             peak_rain = max(peak_rain, reading.rain_in_hr or 0.0)
             peak_snow = max(peak_snow, reading.snow_in_hr or 0.0)
-            key = risk.dominant_factor if risk.dominant_factor in factor_weights else "clear"
+            key = (
+                risk.dominant_factor
+                if risk.dominant_factor in factor_weights
+                else "clear"
+            )
             factor_weights[key] += miles * (risk.score + 0.5)
 
     if known_miles == 0 and buckets[RiskLevel.UNKNOWN] > 0:
@@ -249,10 +283,13 @@ def summarize_route_risk(scored_segments: list[tuple[float, WeatherReading, Risk
         peak_rain_in_hr=round(peak_rain, 2),
         peak_snow_in_hr=round(peak_snow, 2),
         dominant_weather=dominant_weather,
+        high_profile_advisory_count=advisory_count,
     )
 
 
-def route_sort_key(summary: RouteSummary, duration_sec: float) -> tuple[float, float, float, float, float]:
+def route_sort_key(
+    summary: RouteSummary, duration_sec: float
+) -> tuple[float, float, float, float, float]:
     """Ordered recommendation priority per assessment PDF (with No Travel safety gate)."""
     return (
         summary.no_travel_miles,

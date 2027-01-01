@@ -1,10 +1,10 @@
 """Batched, grid-cached weather fetching from Open-Meteo."""
 
-from datetime import datetime, timezone
 import logging
+from datetime import datetime, timezone
 
-from django.core.cache import cache
 import requests
+from django.core.cache import cache
 
 from .errors import WeatherServiceError
 from .risk import WeatherReading
@@ -40,7 +40,9 @@ def _extract_hourly_reading(payload: dict, target_dt: datetime) -> WeatherReadin
             break
 
     if match_idx is None:
-        return WeatherReading(wind_mph=None, rain_in_hr=None, snow_in_hr=None, temperature_f=None)
+        return WeatherReading(
+            wind_mph=None, rain_in_hr=None, snow_in_hr=None, temperature_f=None
+        )
 
     def _val(key: str) -> float | None:
         arr = hourly.get(key)
@@ -123,6 +125,10 @@ def fetch_batched_weather(
                 cache.set(_grid_cache_key(lat, lng, dt), reading, CACHE_TTL_SECONDS)
 
     return [
-        r if r is not None else WeatherReading(wind_mph=None, rain_in_hr=None, snow_in_hr=None)
+        (
+            r
+            if r is not None
+            else WeatherReading(wind_mph=None, rain_in_hr=None, snow_in_hr=None)
+        )
         for r in results
     ]

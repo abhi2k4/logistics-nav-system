@@ -34,9 +34,43 @@ export const FREIGHT_HUBS: FreightHub[] = [
   { id: 'clt', city: 'Charlotte', state: 'NC', label: 'Charlotte, NC', lat: 35.2271, lng: -80.8431 },
   { id: 'boi', city: 'Boise', state: 'ID', label: 'Boise, ID', lat: 43.615, lng: -116.2023 },
   { id: 'abq', city: 'Albuquerque', state: 'NM', label: 'Albuquerque, NM', lat: 35.0844, lng: -106.6504 },
+  { id: 'rno', city: 'Reno', state: 'NV', label: 'Reno, NV', lat: 39.5296, lng: -119.8138 },
 ]
 
 export const CORRIDOR_PRESETS: CorridorPreset[] = [
+  {
+    id: 'rno-lax',
+    origin: 'Reno, NV',
+    destination: 'Los Angeles, CA',
+    code: 'US-395 / I-5',
+    distanceLabel: '478 mi',
+    tagline: 'MOD vs HIGH vs SEV storm split',
+    defaultLoadLb: 42_000,
+    weatherKind: 'rain',
+    imageKey: 'rain',
+  },
+  {
+    id: 'lax-den',
+    origin: 'Los Angeles, CA',
+    destination: 'Denver, CO',
+    code: 'I-15 / I-70',
+    distanceLabel: '1,018 mi',
+    tagline: '43k lb live wind override (SEV)',
+    defaultLoadLb: 43_000,
+    weatherKind: 'wind',
+    imageKey: 'wind',
+  },
+  {
+    id: 'slc-lax',
+    origin: 'Salt Lake City, UT',
+    destination: 'Los Angeles, CA',
+    code: 'I-15 S',
+    distanceLabel: '689 mi',
+    tagline: 'ETA time-shift rain & snow',
+    defaultLoadLb: 42_000,
+    weatherKind: 'snow',
+    imageKey: 'snow',
+  },
   {
     id: 'chi-den',
     origin: 'Chicago, IL',
@@ -47,39 +81,6 @@ export const CORRIDOR_PRESETS: CorridorPreset[] = [
     defaultLoadLb: 38_000,
     weatherKind: 'wind',
     imageKey: 'plains',
-  },
-  {
-    id: 'sea-slc',
-    origin: 'Seattle, WA',
-    destination: 'Salt Lake City, UT',
-    code: 'I-90 / I-84',
-    distanceLabel: '842 mi',
-    tagline: 'Cascade & Blue Mtn snow',
-    defaultLoadLb: 42_500,
-    weatherKind: 'snow',
-    imageKey: 'snow',
-  },
-  {
-    id: 'dal-atl',
-    origin: 'Dallas, TX',
-    destination: 'Atlanta, GA',
-    code: 'I-20 / I-30',
-    distanceLabel: '781 mi',
-    tagline: 'Gulf rainband squall',
-    defaultLoadLb: 34_000,
-    weatherKind: 'rain',
-    imageKey: 'rain',
-  },
-  {
-    id: 'lax-abq',
-    origin: 'Los Angeles, CA',
-    destination: 'Albuquerque, NM',
-    code: 'I-40 / I-10',
-    distanceLabel: '788 mi',
-    tagline: 'High desert canyon gusts',
-    defaultLoadLb: 44_000,
-    weatherKind: 'wind',
-    imageKey: 'wind',
   },
 ]
 
@@ -785,6 +786,6 @@ export function buildPreviewPlan(req: PlanRequest): PlanResponse {
     heatmapSlices,
     dataSource: 'preview',
     statusNotice:
-      'Backend /api/routes/ returned stub (501) — displaying live client-side risk scoring over preview corridor data.',
+      'Live backend unreachable — displaying scored preview corridor data.',
   }
 }
