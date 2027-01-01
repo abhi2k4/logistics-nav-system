@@ -1,5 +1,11 @@
 # Spotter — Weather-Aware Truck Routing
 
+> **⚠️ Backend cold-start notice**
+> The backend is hosted on Render's free tier, which spins down after inactivity.
+> The first request after a period of inactivity may take **up to 30 seconds** to respond while the server wakes up.
+> The frontend will display a "Checking API…" status during this time and automatically switch to live mode once the backend responds.
+> Subsequent requests within the same session are fast.
+
 A full-stack web application that helps a truck driver choose the safest highway route based on **ETA-synced weather conditions, cargo load weight, and travel time**.
 
 Built with **React 19 + TypeScript + Vite + Material UI + MapLibre GL + Three.js** (frontend) and **Django 6 + Django REST Framework** (backend).
