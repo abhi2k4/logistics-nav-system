@@ -1,5 +1,5 @@
 import { Box, Button, Chip, IconButton, Paper, Slider, Stack, Typography } from '@mui/material'
-import { Pause, Play } from 'lucide-react'
+import { AlertTriangle, Pause, Play } from 'lucide-react'
 import { useMemo } from 'react'
 import { RISK_COLORS } from '../lib/riskColors'
 import { formatClockShort } from '../lib/riskEngine'
@@ -43,9 +43,13 @@ export function ForecastTimelineBar({
   const activeSlice = slices[forecastHour] ?? slices[0]
   const truckCp = getTruckCheckpoint(route, forecastHour)
   const routeEtaHours = route.durationMinutes / 60
+  const isBeyondForecast = !activeSlice || activeSlice.points.length === 0
 
   const hourlyBars = useMemo(() => {
     return slices.map((s) => {
+      if (s.points.length === 0) {
+        return { hour: s.hourOffset, heightPct: 24, color: '#CBD5E1', missing: true }
+      }
       let maxScore = 0
       for (const p of s.points) {
         if (p.score > maxScore) maxScore = p.score
@@ -61,7 +65,7 @@ export function ForecastTimelineBar({
                 ? 'moderate'
                 : 'low'
       const heightPct = Math.max(22, Math.min(100, 20 + maxScore * 20))
-      return { hour: s.hourOffset, heightPct, color: RISK_COLORS[level].solid }
+      return { hour: s.hourOffset, heightPct, color: RISK_COLORS[level].solid, missing: false }
     })
   }, [slices])
 
@@ -105,32 +109,52 @@ export function ForecastTimelineBar({
               {formatClockShort(activeSlice.timestampIso)}
             </Typography>
           )}
+          <Chip
+            size="small"
+            label={isBeyondForecast ? 'UNAVAILABLE' : 'CACHED'}
+            icon={isBeyondForecast ? <AlertTriangle size={10} /> : undefined}
+            sx={{
+              height: 18,
+              fontFamily: 'var(--font-data)',
+              fontSize: 9,
+              bgcolor: isBeyondForecast ? '#FEF3C7' : '#F1F5F9',
+              color: isBeyondForecast ? '#92400E' : '#475569',
+              border: `1px solid ${isBeyondForecast ? '#FCD34D' : '#E2E8F0'}`,
+              '& .MuiChip-icon': { color: '#92400E', ml: 0.4 },
+            }}
+          />
         </Stack>
 
-        {truckCp && (
-          <Stack direction="row" spacing={1} sx={{ alignItems: 'center', fontSize: 11.5 }}>
-            <Typography sx={{ fontFamily: 'var(--font-data)', fontSize: 11.5, fontWeight: 600 }}>
-              MI {truckCp.mileMarker}
-            </Typography>
-            <Typography variant="caption" color="text.secondary" noWrap sx={{ maxWidth: 190 }}>
-              {truckCp.locationLabel}
-            </Typography>
-            <Typography sx={{ fontFamily: 'var(--font-data)', fontSize: 11, color: 'text.secondary' }}>
-              {Math.round(truckCp.weather.windMph)} mph wind
-            </Typography>
-            <Chip
-              size="small"
-              label={cpMeta.shortLabel}
-              sx={{
-                height: 20,
-                fontFamily: 'var(--font-data)',
-                fontSize: 10,
-                bgcolor: cpMeta.tintBg,
-                color: cpMeta.text,
-                border: `1px solid ${cpMeta.border}`,
-              }}
-            />
-          </Stack>
+        {isBeyondForecast ? (
+          <Typography variant="caption" sx={{ color: '#92400E', fontWeight: 500 }}>
+            Selected time exceeds available Open-Meteo forecast horizon
+          </Typography>
+        ) : (
+          truckCp && (
+            <Stack direction="row" spacing={1} sx={{ alignItems: 'center', fontSize: 11.5 }}>
+              <Typography sx={{ fontFamily: 'var(--font-data)', fontSize: 11.5, fontWeight: 600 }}>
+                MI {truckCp.mileMarker}
+              </Typography>
+              <Typography variant="caption" color="text.secondary" noWrap sx={{ maxWidth: 165 }}>
+                {truckCp.locationLabel}
+              </Typography>
+              <Typography sx={{ fontFamily: 'var(--font-data)', fontSize: 11, color: 'text.secondary' }}>
+                {Math.round(truckCp.weather.windMph)} mph
+              </Typography>
+              <Chip
+                size="small"
+                label={cpMeta.shortLabel}
+                sx={{
+                  height: 20,
+                  fontFamily: 'var(--font-data)',
+                  fontSize: 10,
+                  bgcolor: cpMeta.tintBg,
+                  color: cpMeta.text,
+                  border: `1px solid ${cpMeta.border}`,
+                }}
+              />
+            </Stack>
+          )
         )}
       </Stack>
 
@@ -182,7 +206,7 @@ export function ForecastTimelineBar({
           <span>12h</span>
           <span>24h</span>
           <span>36h</span>
-          <span>48h</span>
+          <span>48h cached</span>
         </Stack>
       </Box>
     </Paper>

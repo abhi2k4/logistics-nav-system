@@ -1,7 +1,8 @@
 import { Box, Chip, List, ListItemButton, Stack, Typography } from '@mui/material'
 import { Check } from 'lucide-react'
+import { getRouteCompleteness } from '../lib/driverAdvice'
 import { RISK_COLORS, ROUTE_LINE_STYLES } from '../lib/riskColors'
-import { formatDuration } from '../lib/riskEngine'
+import { formatDuration, formatEtaTime } from '../lib/riskEngine'
 import type { RouteOption } from '../types/routing'
 
 interface RouteComparisonTableProps {
@@ -27,6 +28,9 @@ export function RouteComparisonTable({
             ? ROUTE_LINE_STYLES.selectedAlt.color
             : ROUTE_LINE_STYLES.unselected.color
         const maxMeta = RISK_COLORS[b.maxRiskLevel]
+        const completeness = getRouteCompleteness(route)
+        const finalCp = route.checkpoints[route.checkpoints.length - 1]
+        const hasNoTravel = b.noTravelMiles > 0
 
         const segs = [
           { key: 'low', miles: b.lowMiles, color: RISK_COLORS.low.solid },
@@ -45,55 +49,73 @@ export function RouteComparisonTable({
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'stretch',
-              gap: 0.75,
+              gap: 0.65,
               px: 1.75,
-              py: 1.25,
+              py: 1.15,
               borderBottom: '1px solid #E2E8F0',
               borderLeft: `3px solid ${isSelected ? lineColor : 'transparent'}`,
               '&.Mui-selected': { bgcolor: '#F8FAFC' },
               '&.Mui-selected:hover': { bgcolor: '#F1F5F9' },
             }}
           >
+            {/* Header row */}
             <Stack direction="row" spacing={1} sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
-              <Stack direction="row" spacing={1} sx={{ alignItems: 'center', minWidth: 0 }}>
+              <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', minWidth: 0 }}>
                 <Box sx={{ width: 10, height: 3, bgcolor: lineColor, flexShrink: 0 }} />
                 <Typography sx={{ fontFamily: 'var(--font-data)', fontSize: 11.5, fontWeight: 600 }}>
                   {route.corridorCode}
                 </Typography>
-                <Typography variant="body2" color="text.secondary" noWrap sx={{ fontSize: 12.5 }}>
+                <Typography variant="body2" color="text.secondary" noWrap sx={{ fontSize: 12 }}>
                   {route.name}
                 </Typography>
               </Stack>
 
-              {route.isRecommended ? (
-                <Chip
-                  size="small"
-                  icon={<Check size={11} />}
-                  label="BEST"
-                  sx={{
-                    height: 20,
-                    fontSize: 10,
-                    bgcolor: '#EFF6FF',
-                    color: '#1D4ED8',
-                    border: '1px solid #BFDBFE',
-                    '& .MuiChip-icon': { color: '#1D4ED8', ml: 0.5 },
-                  }}
-                />
-              ) : (
-                <Typography sx={{ fontFamily: 'var(--font-data)', fontSize: 10.5, color: 'text.secondary' }}>
-                  #{route.rank}
-                </Typography>
-              )}
+              <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', flexShrink: 0 }}>
+                {hasNoTravel && (
+                  <Chip
+                    size="small"
+                    label="NO TRAVEL"
+                    sx={{
+                      height: 18,
+                      fontFamily: 'var(--font-data)',
+                      fontSize: 9,
+                      bgcolor: RISK_COLORS.no_travel.tintBg,
+                      color: RISK_COLORS.no_travel.text,
+                      border: `1px solid ${RISK_COLORS.no_travel.border}`,
+                    }}
+                  />
+                )}
+                {route.isRecommended ? (
+                  <Chip
+                    size="small"
+                    icon={<Check size={10} />}
+                    label="BEST"
+                    sx={{
+                      height: 19,
+                      fontSize: 9.5,
+                      bgcolor: '#EFF6FF',
+                      color: '#1D4ED8',
+                      border: '1px solid #BFDBFE',
+                      '& .MuiChip-icon': { color: '#1D4ED8', ml: 0.4 },
+                    }}
+                  />
+                ) : (
+                  <Typography sx={{ fontFamily: 'var(--font-data)', fontSize: 10.5, color: 'text.secondary' }}>
+                    #{route.rank}
+                  </Typography>
+                )}
+              </Stack>
             </Stack>
 
+            {/* Primary metrics + ETA */}
             <Box
               sx={{
                 display: 'grid',
-                gridTemplateColumns: '64px 78px 56px 1fr',
-                gap: 0.75,
+                gridTemplateColumns: '60px 72px 54px 1fr',
+                gap: 0.5,
                 alignItems: 'center',
                 fontFamily: 'var(--font-data)',
-                fontSize: 11.5,
+                fontSize: 11,
               }}
             >
               <Typography component="span" sx={{ fontFamily: 'inherit', fontSize: 'inherit', fontWeight: 600, whiteSpace: 'nowrap' }}>
@@ -103,16 +125,16 @@ export function RouteComparisonTable({
                 {Math.round(route.distanceMiles).toLocaleString()} mi
               </Typography>
               <Typography component="span" sx={{ fontFamily: 'inherit', fontSize: 'inherit', color: 'text.secondary', whiteSpace: 'nowrap' }}>
-                {Math.round(b.peakWindMph)} mph
+                avg {b.averageRiskScore.toFixed(2)}
               </Typography>
               <Chip
                 size="small"
                 label={maxMeta.shortLabel}
                 sx={{
                   justifySelf: 'end',
-                  height: 19,
+                  height: 18,
                   fontFamily: 'var(--font-data)',
-                  fontSize: 9.5,
+                  fontSize: 9,
                   bgcolor: maxMeta.tintBg,
                   color: maxMeta.text,
                   border: `1px solid ${maxMeta.border}`,
@@ -120,20 +142,32 @@ export function RouteComparisonTable({
               />
             </Box>
 
+            {/* Proportional risk bar */}
             <Box sx={{ display: 'flex', width: '100%', height: 4, bgcolor: '#E2E8F0', gap: '1px' }}>
               {segs.map((s) => (
                 <Box key={s.key} sx={{ width: `${(s.miles / total) * 100}%`, height: '100%', bgcolor: s.color }} />
               ))}
             </Box>
 
-            <Stack direction="row" spacing={1} sx={{ justifyContent: 'space-between' }}>
-              <Typography variant="caption" color="text.secondary" noWrap>
-                {route.recommendationReason}
+            {/* Explicit miles by risk + ETA + completeness */}
+            <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: 0.75, flexWrap: 'wrap' }}>
+              <Typography sx={{ fontFamily: 'var(--font-data)', fontSize: 9.5, color: 'text.secondary' }}>
+                L:{b.lowMiles} · M:{b.moderateMiles} · H:{b.highMiles} · S:{b.severeMiles} · NT:{b.noTravelMiles}
               </Typography>
-              <Typography variant="caption" sx={{ fontFamily: 'var(--font-data)', color: 'text.secondary', flexShrink: 0 }}>
-                avg {b.averageRiskScore.toFixed(2)}
+              <Typography
+                sx={{
+                  fontFamily: 'var(--font-data)',
+                  fontSize: 9.5,
+                  color: completeness.pct < 100 ? '#9A3412' : 'text.secondary',
+                }}
+              >
+                {finalCp ? `ETA ${formatEtaTime(finalCp.etaIso)}` : ''} · {completeness.knownCount}/{completeness.totalCount}
               </Typography>
             </Stack>
+
+            <Typography variant="caption" color="text.secondary" noWrap sx={{ fontSize: 10.5 }}>
+              {route.recommendationReason}
+            </Typography>
           </ListItemButton>
         )
       })}

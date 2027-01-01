@@ -45,6 +45,7 @@ interface CorridorMap3DProps {
   onSelectCheckpoint: (index: number | null) => void
   onToggleHeatmap: () => void
   onToggleWindFx: () => void
+  leftInsetPx?: number
 }
 
 function buildHeatmapGeoJSON(slice: HeatmapSlice | null): GeoJSONFeatureCollection {
@@ -98,6 +99,34 @@ function buildRoutesGeoJSON(
       }
     }),
   }
+}
+
+function buildRiskSegmentsGeoJSON(route: RouteOption | undefined): GeoJSONFeatureCollection {
+  if (!route || route.checkpoints.length < 2) {
+    return { type: 'FeatureCollection', features: [] }
+  }
+  const features: GeoJSONFeatureCollection['features'] = []
+  for (let i = 0; i < route.checkpoints.length - 1; i++) {
+    const a = route.checkpoints[i]
+    const b = route.checkpoints[i + 1]
+    // Use the riskier endpoint so dangerous stretches stand out visually on the highway
+    const segRisk = b.risk.score >= a.risk.score ? b.risk.level : a.risk.level
+    features.push({
+      type: 'Feature',
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [a.lng, a.lat],
+          [b.lng, b.lat],
+        ],
+      },
+      properties: {
+        color: RISK_COLORS[segRisk].solid,
+        riskLevel: segRisk,
+      },
+    })
+  }
+  return { type: 'FeatureCollection', features }
 }
 
 function buildCheckpointsGeoJSON(route: RouteOption | undefined): GeoJSONFeatureCollection {
@@ -249,6 +278,7 @@ export function CorridorMap3D({
   onSelectCheckpoint,
   onToggleHeatmap,
   onToggleWindFx,
+  leftInsetPx = 12,
 }: CorridorMap3DProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const fxCanvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -322,6 +352,19 @@ export function CorridorMap3D({
 
     map.on('load', () => {
       mapLoadedRef.current = true
+      // Auto-fit active routes immediately on load so camera never lingers on default US center
+      const curRoutes = routesRef.current
+      if (curRoutes.length > 0) {
+        const initBounds = new maplibregl.LngLatBounds()
+        for (const r of curRoutes) for (const p of r.geometry) initBounds.extend([p.lng, p.lat])
+        map.fitBounds(initBounds, {
+          padding: { top: 68, right: 64, bottom: 152, left: Math.max(68, leftInsetPx + 36) },
+          pitch: 42,
+          bearing: -8,
+          duration: 0,
+        })
+        lastBoundsKeyRef.current = `${origin.lat.toFixed(2)},${origin.lng.toFixed(2)}-${destination.lat.toFixed(2)},${destination.lng.toFixed(2)}`
+      }
 
       // 1. Isolated WebGL heatmap layer
       map.addSource('corridor-heatmap', {
@@ -380,6 +423,24 @@ export function CorridorMap3D({
           'line-color': ['get', 'color'],
           'line-width': ['get', 'width'],
           'line-opacity': ['get', 'opacity'],
+        },
+      })
+
+      // Risk-colored highway segment overlay along the active route
+      map.addSource('corridor-active-segments', {
+        type: 'geojson',
+        data: buildRiskSegmentsGeoJSON(activeRouteRef.current),
+      })
+
+      map.addLayer({
+        id: 'corridor-active-segments-line',
+        type: 'line',
+        source: 'corridor-active-segments',
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': ['get', 'color'],
+          'line-width': 6,
+          'line-opacity': 0.92,
         },
       })
 
@@ -557,10 +618,10 @@ export function CorridorMap3D({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Fit bounds when origin/destination or route geometry changes
+  // Fit bounds when origin/destination or route geometry changes (wait until map is loaded!)
   useEffect(() => {
     const map = mapRef.current
-    if (!map || routes.length === 0) return
+    if (!map || !mapLoadedRef.current || routes.length === 0) return
     const key = `${origin.lat.toFixed(2)},${origin.lng.toFixed(2)}-${destination.lat.toFixed(2)},${destination.lng.toFixed(2)}`
     if (lastBoundsKeyRef.current === key) return
     lastBoundsKeyRef.current = key
@@ -568,21 +629,25 @@ export function CorridorMap3D({
     const bounds = new maplibregl.LngLatBounds()
     for (const r of routes) for (const p of r.geometry) bounds.extend([p.lng, p.lat])
     map.fitBounds(bounds, {
-      padding: { top: 68, right: 68, bottom: 138, left: 68 },
+      padding: { top: 68, right: 64, bottom: 152, left: Math.max(68, leftInsetPx + 36) },
       pitch: is3D ? 42 : 0,
       bearing: is3D ? -8 : 0,
       duration: 850,
     })
-  }, [origin.lat, origin.lng, destination.lat, destination.lng, routes, is3D])
+  }, [origin.lat, origin.lng, destination.lat, destination.lng, routes, is3D, leftInsetPx])
 
   useEffect(() => {
     const map = mapRef.current
     if (!map || !mapLoadedRef.current) return
+    const active = routes.find((r) => r.id === selectedRouteId) ?? routes[0]
     const rSrc = map.getSource('corridor-routes') as GeoJSONSource | undefined
     rSrc?.setData(buildRoutesGeoJSON(routes, selectedRouteId))
 
+    const sSrc = map.getSource('corridor-active-segments') as GeoJSONSource | undefined
+    sSrc?.setData(buildRiskSegmentsGeoJSON(active))
+
     const cSrc = map.getSource('corridor-checkpoints') as GeoJSONSource | undefined
-    cSrc?.setData(buildCheckpointsGeoJSON(routes.find((r) => r.id === selectedRouteId) ?? routes[0]))
+    cSrc?.setData(buildCheckpointsGeoJSON(active))
   }, [routes, selectedRouteId])
 
   useEffect(() => {
@@ -959,12 +1024,13 @@ export function CorridorMap3D({
         style={{
           position: 'absolute',
           top: 12,
-          left: 12,
+          left: leftInsetPx,
           zIndex: 10,
           display: 'flex',
           alignItems: 'center',
           gap: 6,
           flexWrap: 'wrap',
+          maxWidth: `calc(100% - ${leftInsetPx + 58}px)`,
         }}
       >
         <button type="button" onClick={handleToggle3D} style={pillBtn(is3D, '#0f172a', '#ffffff')}>
@@ -1004,6 +1070,53 @@ export function CorridorMap3D({
         <button type="button" onClick={handleRecenter} title="Fit full corridor in view" style={pillBtn(false, '#ffffff', '#0f172a')}>
           <Compass size={13} />
         </button>
+
+        {/* Compact Heatmap Legend + Active Alerts Pill */}
+        {(() => {
+          const activeRoute = routes.find((r) => r.id === selectedRouteId) ?? routes[0]
+          const alertCount = activeRoute
+            ? activeRoute.checkpoints.filter((c) => c.risk.score >= 2).length
+            : 0
+          return (
+            <div
+              style={{
+                height: 30,
+                padding: '0 10px',
+                borderRadius: 4,
+                border: '1px solid #cbd5e1',
+                background: 'rgba(255,255,255,0.94)',
+                boxShadow: 'var(--shadow-overlay)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 8,
+                fontSize: 10,
+                fontFamily: "'JetBrains Mono', monospace",
+              }}
+            >
+              {(['low', 'moderate', 'high', 'severe', 'no_travel'] as const).map((lvl) => (
+                <span key={lvl} style={{ display: 'inline-flex', alignItems: 'center', gap: 3, color: '#334155' }}>
+                  <span style={{ width: 7, height: 7, borderRadius: 2, background: RISK_COLORS[lvl].solid }} />
+                  {RISK_COLORS[lvl].shortLabel}
+                </span>
+              ))}
+              {alertCount > 0 && (
+                <span
+                  style={{
+                    marginLeft: 2,
+                    padding: '1px 5px',
+                    borderRadius: 2,
+                    background: '#FEF2F2',
+                    color: '#991B1B',
+                    border: '1px solid #FECACA',
+                    fontWeight: 600,
+                  }}
+                >
+                  {alertCount} ALERT{alertCount === 1 ? '' : 'S'}
+                </span>
+              )}
+            </div>
+          )
+        })()}
       </div>
     </div>
   )

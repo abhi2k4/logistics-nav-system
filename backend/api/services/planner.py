@@ -1,6 +1,6 @@
 """Orchestrates routing, ETA sampling, weather fetching, risk scoring, and ranking."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 
 from .checkpoint import sample_checkpoints
 from .heatmap import build_heatmap_slices
@@ -252,5 +252,6 @@ def plan_weather_routes(
         "routes": ranked_routes,
         "recommendedRouteId": best["id"],
         "heatmapSlices": heatmap_slices,
+        "fetchedAtIso": datetime.now(timezone.utc).isoformat(),
         "dataSource": "live",
     }

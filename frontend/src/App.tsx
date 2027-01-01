@@ -7,6 +7,7 @@ import { CheckpointDataTable } from './components/CheckpointDataTable'
 import { CorridorMap3D } from './components/CorridorMap3D'
 import { DispatchTopBar } from './components/DispatchTopBar'
 import { ForecastTimelineBar } from './components/ForecastTimelineBar'
+import { PreviewCorridorMap } from './components/PreviewCorridorMap'
 import { RiskRulesModal } from './components/RiskRulesModal'
 import { RouteComparisonTable } from './components/RouteComparisonTable'
 import { RouteComputeProgress } from './components/RouteComputeProgress'
@@ -383,6 +384,12 @@ function App() {
                   <p style={{ fontSize: 11.5, lineHeight: 1.4, color: 'var(--ink-secondary)' }}>
                     {verdict.detail}
                   </p>
+                  <p style={{ fontSize: 10.5, lineHeight: 1.35, color: 'var(--ink-primary)', fontWeight: 500, marginTop: 4 }}>
+                    {verdict.hazardWindow}
+                  </p>
+                  <p style={{ fontSize: 9.5, lineHeight: 1.3, color: 'var(--ink-muted)', marginTop: 3 }}>
+                    {verdict.safetyNote}
+                  </p>
                   {(selectedRoute.breakdown.highProfileAdvisoryCount ?? 0) > 0 && (
                     <p
                       className="font-data"
@@ -452,43 +459,105 @@ function App() {
                   color: plan.dataSource === 'live' ? '#166534' : 'var(--ink-muted)',
                   background: plan.dataSource === 'live' ? '#f0fdf4' : '#f8fafc',
                   borderTop: '1px solid var(--border)',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  gap: 8,
                 }}
               >
-                {plan.dataSource === 'live'
-                  ? 'LIVE DATA · OSRM + Open-Meteo batched forecast'
-                  : plan.statusNotice ?? 'PREVIEW DATA'}
+                <span>
+                  {plan.dataSource === 'live'
+                    ? 'LIVE · OSRM + Open-Meteo'
+                    : 'PREVIEW DATA'}
+                </span>
+                {plan.fetchedAtIso && (
+                  <span>
+                    Updated {new Date(plan.fetchedAtIso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  </span>
+                )}
               </div>
             </>
           )}
         </aside>
 
         <main className="map-stage">
-          {plan && (
-            <CorridorMap3D
-              origin={plan.origin}
-              destination={plan.destination}
-              routes={plan.routes}
-              selectedRouteId={selectedRouteId}
-              activeCheckpointIndex={activeCheckpointIndex}
-              heatmapSlice={activeSlice}
-              showHeatmap={showHeatmap}
-              showWindFx={showWindFx}
-              forecastHour={forecastHour}
-              loadWeightLb={plan.loadWeightLb}
-              isPlaying={isPlaying}
-              onSelectRoute={handleSelectRoute}
-              onSelectCheckpoint={setActiveCheckpointIndex}
-              onToggleHeatmap={() => setShowHeatmap((v) => !v)}
-              onToggleWindFx={() => setShowWindFx((v) => !v)}
-            />
-          )}
+          {/* Smooth loading crossfade: immediately swap stale map for the NEW target corridor preview! */}
+          <AnimatePresence mode="wait">
+            {routeMutation.isPending || !plan ? (
+              <motion.div
+                key={`loading-${origin}-${destination}`}
+                initial={{ opacity: 0.25 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.28 }}
+                style={{ position: 'absolute', inset: 0 }}
+              >
+                <PreviewCorridorMap originQuery={origin} destinationQuery={destination} />
+                <div
+                  className="loading-overlay-center"
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    paddingLeft: 420,
+                    background: 'rgba(244, 246, 248, 0.32)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    pointerEvents: 'none',
+                  }}
+                >
+                  <div
+                    className="font-data"
+                    style={{
+                      padding: '8px 14px',
+                      borderRadius: 4,
+                      background: '#0F172A',
+                      color: '#FFFFFF',
+                      fontSize: 11.5,
+                      fontWeight: 600,
+                      boxShadow: 'var(--shadow-overlay)',
+                    }}
+                  >
+                    Fetching 3 routes &amp; 48h forecast: {origin} → {destination}…
+                  </div>
+                </div>
+              </motion.div>
+            ) : (
+              <motion.div
+                key={`live-${plan.origin.id}-${plan.destination.id}-${plan.sampleIntervalMiles}`}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.32 }}
+                style={{ position: 'absolute', inset: 0 }}
+              >
+                <CorridorMap3D
+                  origin={plan.origin}
+                  destination={plan.destination}
+                  routes={plan.routes}
+                  selectedRouteId={selectedRouteId}
+                  activeCheckpointIndex={activeCheckpointIndex}
+                  heatmapSlice={activeSlice}
+                  showHeatmap={showHeatmap}
+                  showWindFx={showWindFx}
+                  forecastHour={forecastHour}
+                  loadWeightLb={plan.loadWeightLb}
+                  isPlaying={isPlaying}
+                  leftInsetPx={422}
+                  onSelectRoute={handleSelectRoute}
+                  onSelectCheckpoint={setActiveCheckpointIndex}
+                  onToggleHeatmap={() => setShowHeatmap((v) => !v)}
+                  onToggleWindFx={() => setShowWindFx((v) => !v)}
+                />
+              </motion.div>
+            )}
+          </AnimatePresence>
 
-          {plan && selectedRoute && (
+          {plan && selectedRoute && !routeMutation.isPending && (
             <div
               style={{
                 position: 'absolute',
-                left: 14,
-                right: 14,
+                left: 422,
+                right: 16,
                 bottom: 28,
                 maxWidth: 740,
                 margin: '0 auto',

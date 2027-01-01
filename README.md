@@ -1,35 +1,99 @@
 # Spotter — Weather-Aware Truck Routing
 
-> **⚠️ Backend cold-start notice**
-> The backend is hosted on Render's free tier, which spins down after inactivity.
-> The first request after a period of inactivity may take **up to 30 seconds** to respond while the server wakes up.
-> The frontend will display a "Checking API…" status during this time and automatically switch to live mode once the backend responds.
-> Subsequent requests within the same session are fast.
-
 A full-stack web application that helps a truck driver choose the safest highway route based on **ETA-synced weather conditions, cargo load weight, and travel time**.
 
-Built with **React 19 + TypeScript + Vite + Material UI + MapLibre GL + Three.js** (frontend) and **Django 6 + Django REST Framework** (backend).
+Built with **React 19 + TypeScript + Vite + Material UI + MapLibre GL + Three.js** (frontend) and **Django 6 + Django REST Framework + Gunicorn** (backend).
 
 ---
 
-## Architecture
+## System Architecture
 
-```
-Browser (React :5173)  ←→  Django REST API (:8000)  ←→  External APIs (no API keys required)
-                                                          ├─ Nominatim   (geocoding)
-                                                          ├─ OSRM        (3 route alternatives)
-                                                          └─ Open-Meteo  (batched 48–72h weather)
+```mermaid
+flowchart LR
+    subgraph Client["Frontend (Vercel — React 19 + Vite + MUI)"]
+        Home["Homepage ('/')<br/>Full-bleed Preview Map +<br/>3D DOT Truck Rig (Three.js)"]
+        Routes["Dispatch View ('/routes?...')<br/>Floating Panel + MUI Tables +<br/>0–48h Cached Scrubber"]
+        MapGL["MapLibre GL WebGL<br/>Risk-colored segments, Heatmap,<br/>Wind Flow & 3D Flyover"]
+        TQ["TanStack Query + Axios"]
+    end
+
+    subgraph Backend["Backend API (Render — Gunicorn + Django 6 + DRF)"]
+        Views["DRF Views & Serializers<br/>/api/health/ | /api/routes/ | /api/heatmap/"]
+        Planner["planner.py<br/>Orchestrator & Ranker"]
+        Routing["routing.py<br/>Geocode & 3-Route Builder"]
+        Checkpoint["checkpoint.py<br/>Haversine ETA Resampling"]
+        Weather["weather.py<br/>Batched Fetcher + Grid Cache"]
+        Risk["risk.py<br/>PDF Rules, Load Overrides &<br/>High-Profile Advisory"]
+        Heatmap["heatmap.py<br/>5x7 Corridor Grid (0–48h)"]
+        Cache[("In-Memory Cache<br/>weather:lat:lng:YYYYMMDDHH<br/>TTL: 1 hour")]
+    end
+
+    subgraph External["External Free Public Services (No API Keys)"]
+        Nominatim["Nominatim / OSM<br/>Geocoding (10s timeout)"]
+        OSRM["OSRM Public API<br/>3 Driving Routes (12s timeout)"]
+        OpenMeteo["Open-Meteo /v1/forecast<br/>Batched Weather (12s timeout)"]
+        OFM["OpenFreeMap Liberty<br/>Vector Map Tiles"]
+    end
+
+    Home --> TQ
+    Routes --> TQ
+    Routes --> MapGL
+    MapGL -->|Vector tiles| OFM
+    TQ -->|HTTPS JSON| Views
+
+    Views --> Planner
+    Views --> Heatmap
+    Planner --> Routing
+    Planner --> Checkpoint
+    Planner --> Weather
+    Planner --> Risk
+    Planner --> Heatmap
+    Heatmap --> Weather
+    Heatmap --> Risk
+
+    Weather <--> Cache
+    Routing --> Nominatim
+    Routing --> OSRM
+    Weather --> OpenMeteo
 ```
 
-The Django backend orchestrates geocoding, generates 3 real drivable highway route options, samples checkpoints every `10 / 25 / 50` miles using the truck's **estimated arrival time** (`departure + proportional travel time`), fetches weather via **batched, grid-cached** Open-Meteo requests, applies the Spotter PDF risk and load-weight override rules, ranks routes deterministically, and returns a 0–48 hour corridor heatmap.
+---
+
+## End-to-End Workflow
+
+```mermaid
+sequenceDiagram
+    actor Driver
+    participant FE as React App (Vercel)
+    participant API as Django DRF (Render)
+    participant NOM as Nominatim
+    participant OSRM as OSRM
+    participant OM as Open-Meteo
+
+    Driver->>FE: Enter origin, destination, departure,<br/>load weight, trailer length & interval (10/25/50 mi)
+    Driver->>FE: Click "Analyze 3 Routes"
+    FE->>API: POST /api/routes/ (validated by DRF serializer)
+    API->>NOM: Geocode origin & destination
+    API->>OSRM: Fetch up to 3 highway routes (+ sane bypasses)
+    API->>API: Interpolate checkpoints every 10 / 25 / 50 mi using ETA
+    API->>OM: Batched forecast fetch (45 coords/batch, ~1 km cache)
+    API->>API: Score risk + load overrides + 0–48h heatmap + freshness
+    API-->>FE: 3 ranked routes, checkpoints, heatmapSlices, fetchedAtIso
+    Driver->>FE: Scrub 0–48h slider (zero extra API calls — cached slices)
+    Driver->>FE: Click checkpoint dot or row (synced popup + ETA shift)
+```
 
 ---
 
 ## Key Features
 
-- **Immersive Homepage (`/`)**: Full-bleed MapLibre GL preview map with an animated `A → B` corridor arc trace and gliding dispatch beacon, floating Material UI bottom command dock, and a frameless **DOT-accurate 3D Class 8 truck rig** (`Three.js`) that dynamically scales trailer length (`28–60 ft`), switches real axle/tire configurations (`10 / 14 / 18 / 22-Wheeler`), and reacts to cargo weight (`5k–48k lb`).
-- **Dispatch Radar Workspace (`/routes?...`)**: Shareable URL query parameters hydrate the exact trip, load weight, trailer length, and interval on refresh. Features a plain-English driver verdict banner (`ROLL / CAUTION / REROUTE / HOLD`), dense route comparison list, sticky-header checkpoint hazard table (`Hazards` / `All`), animated route flow dashes, `3D Flyover` camera tour, live wind flow streamlines, radar rings, and a **0–48 hour forecast heatmap slider** with playback.
-- **Cross-Route ETA Time-Shift Comparison**: Clicking any checkpoint popup on a shared highway stretch displays nearby checkpoint readings on alternate routes with exact hour deltas (e.g., `12h earlier` / `26.3h later`) so drivers see why weather differs when arrival times differ.
+- **Immersive Homepage (`/`)**: Full-bleed MapLibre GL preview map with an animated `A → B` corridor arc trace and gliding dispatch beacon, floating Material UI bottom command dock, and a frameless **DOT-accurate 3D Class 8 truck rig** (`Three.js`) that dynamically scales trailer length (`28–60 ft`), switches axle/tire configs (`10 / 14 / 18 / 22-Wheeler`), and squats with cargo load (`5k–48k lb`).
+- **Floating Dispatch Workspace (`/routes?...`)**: Shareable URL query parameters hydrate the exact trip, load weight, trailer length, and interval on reload. Fresh searches smoothly crossfade into the target corridor preview map while stage-labeled progress runs inside the floating panel.
+- **Explainable Recommendation & Comparison**:
+  - Concrete winner rationale, **first/peak hazard location & ETA**, and explicit disclaimer (*"Best candidate reflects lowest modeled risk among returned routes — not a safety guarantee."*).
+  - Route rows show arrival **`ETA`**, **miles by risk (`L / M / H / S / NT`)**, **`avg` risk**, **`NO TRAVEL` status**, **data completeness (`known/total`)**, and **forecast freshness (`Updated HH:MM`)**.
+- **Risk-Colored Map, Heatmap & `0–48h` Scrubber**: Risk-colored highway segments along the active route, toggleable WebGL heatmap + legend + active alert count, animated route flow dashes, `3D Flyover` camera tour, live wind flow streamlines, synced checkpoint popups with **cross-route ETA time-shift comparisons**, and a cached `0–48h` slider showing `CACHED` vs `UNAVAILABLE`.
+- **Non-Scoring High-Profile Advisory**: Flags `≥53 ft` trailers in `≥25 mph` crosswinds (extra callout for `<20,000 lb` light loads) as an informational advisory without altering official Spotter PDF risk scores.
 - **Risk Rules Matrix (`/rules` & drawer)**: Live threshold matrix highlighting active load-weight escalation rules.
 
 ---
@@ -51,10 +115,10 @@ The Django backend orchestrates geocoding, generates 3 real drivable highway rou
 1. Fewest `No Travel` miles (hard safety gate)
 2. Fewest `Severe` miles
 3. Fewest `High` miles
-4. Lowest average risk score across checkpoints
+4. Lowest average risk score across checkpoints (`segment_miles`-weighted)
 5. Shortest travel time
 
-*Note: `truckLengthFt` drives the realistic 3D chassis/axle visualization and side wind profile (`≈ length × 8.5 sq ft`), while the deterministic scoring engine strictly enforces the official Spotter PDF thresholds above.*
+*Note: `truckLengthFt` drives the 3D chassis/axle visualization, side wind profile (`≈ length × 8.5 sq ft`), and the non-scoring high-profile wind advisory while keeping risk scores strictly aligned with the Spotter PDF rules.*
 
 ---
 
@@ -105,7 +169,7 @@ Frontend runs at **http://localhost:5173**
 ```bash
 cd backend
 source .venv/bin/activate
-pytest -v                       # 33 tests (thresholds, load overrides, tie-breaking, ETA math, API contracts)
+pytest -v                       # 34 tests (thresholds, load overrides, advisory, tie-breaking, ETA, API contracts)
 black --check api config
 isort --check api config
 ```
@@ -126,10 +190,22 @@ npm run lint                    # oxlint (0 warnings, 0 errors)
 | Method | Path | Status | Description |
 |--------|------|--------|-------------|
 | `GET` | `/api/health/` | ✅ Live | Health check — returns `{"status": "ok"}` |
-| `POST` | `/api/routes/` | ✅ Live | Geocodes endpoints, returns 3 ranked routes, ETA checkpoints, and 49 hourly heatmap slices (`0–48h`) |
+| `POST` | `/api/routes/` | ✅ Live | Geocodes endpoints, returns 3 ranked routes, ETA checkpoints, 49 hourly heatmap slices (`0–48h`), and `fetchedAtIso` |
 | `POST` | `/api/heatmap/` | ✅ Live | Computes risk-scored `0–48h` weather heatmap grid for supplied coordinates |
 
 All API errors return a consistent JSON envelope: `{"error": {"code": "...", "message": "..."}}`.
+
+---
+
+## Production Deployment
+
+| Layer | Platform | Config File | Required Environment Variables |
+|-------|----------|-------------|--------------------------------|
+| **Backend** | **Render** (`rootDir: backend`) | [render.yaml](render.yaml) | `SECRET_KEY`, `DEBUG=False`, `ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS` |
+| **Frontend** | **Vercel** (`rootDir: frontend`) | [frontend/vercel.json](frontend/vercel.json) | `VITE_API_BASE_URL=https://<render-api>/api` |
+
+- `backend/config/settings.py` automatically appends `RENDER_EXTERNAL_HOSTNAME` to `ALLOWED_HOSTS` and strips whitespace from comma-separated host/CORS lists.
+- `frontend/vercel.json` rewrites `/(.*) → /index.html` so refreshing or sharing `/routes?...` and `/rules` works cleanly.
 
 ---
 
@@ -139,7 +215,7 @@ All API errors return a consistent JSON envelope: `{"error": {"code": "...", "me
 |-------|-----------|
 | Frontend | React 19, TypeScript, Vite, Material UI (`@mui/material`), React Router, TanStack Query, Framer Motion, Axios, Lucide |
 | Maps & 3D | MapLibre GL (OpenFreeMap Liberty vector tiles — no key required), Three.js (procedural Class 8 rig) |
-| Backend | Django 6, Django REST Framework, `django-cors-headers`, `python-dotenv`, `requests` |
+| Backend | Django 6, Django REST Framework, `django-cors-headers`, `python-dotenv`, `requests`, `gunicorn` |
 | Routing & Geocoding | OSRM public API (3 drivable routes + sanity-checked highway bypasses), Nominatim / OSM |
 | Weather | Open-Meteo `/v1/forecast` (batched coordinates, `~1 km` grid cache) |
 | Testing & Quality | `pytest` + `pytest-django`, `black`, `isort` (backend); `vitest` + Testing Library, `oxlint` (frontend) |
@@ -167,13 +243,15 @@ spotter-assessment/
 │   │   ├── components/           # TruckSetupScreen, TruckRig3D, PreviewCorridorMap, CorridorMap3D,
 │   │   │                         # DispatchTopBar, RouteComparisonTable, CheckpointDataTable,
 │   │   │                         # ForecastTimelineBar, RouteComputeProgress, RiskRulesModal
-│   │   ├── data/                 # Freight hubs & quick corridor presets
+│   │   ├── data/                 # Freight hubs, demo corridor presets & offline fallback
 │   │   ├── hooks/                # TanStack Query hooks
 │   │   ├── lib/                  # riskEngine, riskColors, driverAdvice, rigConfig, media
 │   │   ├── types/                # Strict TypeScript API contracts
 │   │   ├── theme.ts              # Zero-gradient Material UI theme
 │   │   └── App.tsx               # React Router (/, /routes, /rules)
+│   ├── vercel.json               # SPA rewrite rules
 │   └── vite.config.ts
+├── render.yaml                   # Render backend deployment blueprint
 └── README.md
 ```
 
@@ -181,6 +259,7 @@ spotter-assessment/
 
 ## Known Limitations (Public Free APIs)
 
-- **OSRM routing profile**: Uses standard road/car routing profiles rather than commercial truck-restricted routing (no bridge height limits, hazmat restrictions, or HOS driving-break scheduling).
-- **Open-Meteo forecast horizon**: Covers roughly ~16 days ahead; departure dates beyond the available forecast window surface `unknown` risk checkpoints rather than skipping data silently.
+- **OSRM routing profile**: Uses standard road/car routing speeds rather than commercial truck-restricted routing (no bridge height limits, hazmat restrictions, or HOS driving-break scheduling).
+- **Open-Meteo forecast horizon**: Covers roughly ~16 days ahead; departure dates beyond the available forecast window surface `unknown` checkpoints and `UNAVAILABLE` on the `0–48h` slider rather than skipping data silently.
+- **Shared-highway time shifting**: Two routes traversing the same milepost can legitimately display different weather when their ETAs differ by hours — surfaced directly in each popup's `SAME HIGHWAY ON OTHER ROUTES (ETA SHIFT)` comparison block.
 - **No persistence or auth**: Stateless route computation per the assessment scope (only short-lived in-memory weather caching is used).

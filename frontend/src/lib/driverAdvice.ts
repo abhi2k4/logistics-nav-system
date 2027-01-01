@@ -1,5 +1,5 @@
 import type { Checkpoint, RouteOption } from '../types/routing'
-import { formatDuration } from './riskEngine'
+import { formatDuration, formatEtaTime } from './riskEngine'
 
 export type DriverVerdictCode = 'ROLL' | 'CAUTION' | 'REROUTE' | 'HOLD'
 
@@ -7,6 +7,8 @@ export interface DriverVerdict {
   code: DriverVerdictCode
   headline: string
   detail: string
+  hazardWindow: string
+  safetyNote: string
   accentColor: string
   bgColor: string
   borderColor: string
@@ -22,10 +24,45 @@ function summarizeHazardCause(route: RouteOption): string {
   return `${Math.round(b.peakWindMph)} mph wind`
 }
 
-/**
- * Plain-English verdict so a driver immediately understands what they are looking at.
- * Never blames wind when rain/snow triggered No Travel, and never labels a #2/#3 route "best".
- */
+export function getRouteCompleteness(route: RouteOption): {
+  knownCount: number
+  totalCount: number
+  pct: number
+} {
+  const totalCount = route.checkpoints.length
+  if (totalCount === 0) return { knownCount: 0, totalCount: 0, pct: 0 }
+  const knownCount = route.checkpoints.filter((c) => c.risk.level !== 'unknown').length
+  return {
+    knownCount,
+    totalCount,
+    pct: Math.round((knownCount / totalCount) * 100),
+  }
+}
+
+export function describeHazardWindow(route: RouteOption): string {
+  const hazards = route.checkpoints.filter((c) => c.risk.score >= 1)
+  if (hazards.length === 0) {
+    return 'No Moderate+ weather checkpoints forecast along this trip.'
+  }
+  const first = hazards[0]
+  const peak = hazards.reduce((best, cur) =>
+    cur.risk.score > best.risk.score ||
+    (cur.risk.score === best.risk.score && cur.weather.windMph > best.weather.windMph)
+      ? cur
+      : best,
+  )
+  const peakCause =
+    peak.weather.snowInHr >= 0.5
+      ? `${peak.weather.snowInHr.toFixed(1)}"/hr snow`
+      : peak.weather.rainInHr >= 0.1
+        ? `${peak.weather.rainInHr.toFixed(2)}"/hr rain`
+        : `${Math.round(peak.weather.windMph)} mph wind`
+  if (first.index === peak.index) {
+    return `Hazard at MI ${peak.mileMarker} (${formatEtaTime(peak.etaIso)}) — ${peakCause}.`
+  }
+  return `First hazard MI ${first.mileMarker} (${formatEtaTime(first.etaIso)}); peak MI ${peak.mileMarker} (${formatEtaTime(peak.etaIso)}) with ${peakCause}.`
+}
+
 export function buildRouteVerdict(
   route: RouteOption,
   recommended: RouteOption,
@@ -35,6 +72,9 @@ export function buildRouteVerdict(
   const loadK = `${Number((loadWeightLb / 1000).toFixed(1))}k lb`
   const cause = summarizeHazardCause(route)
   const isBest = route.isRecommended || route.id === recommended.id
+  const hazardWindow = describeHazardWindow(route)
+  const safetyNote =
+    'Best candidate reflects lowest modeled risk among returned routes — not a safety guarantee. Verify DOT closures & advisories.'
 
   if (b.noTravelMiles > 0) {
     const canReroute = !isBest && recommended.breakdown.noTravelMiles === 0
@@ -50,6 +90,8 @@ export function buildRouteVerdict(
         code: 'REROUTE',
         headline: `Take ${recommended.corridorCode} instead`,
         detail: `${route.corridorCode} hits ${b.noTravelMiles} mi of No Travel (${cause}) for your ${loadK} load. ${recommended.corridorCode} ${timeNote} and avoids it.`,
+        hazardWindow,
+        safetyNote,
         accentColor: '#5B21B6',
         bgColor: '#F5F3FF',
         borderColor: '#DDD6FE',
@@ -59,6 +101,8 @@ export function buildRouteVerdict(
       code: 'HOLD',
       headline: `Hold departure — ${b.noTravelMiles} mi No Travel`,
       detail: `Unsafe conditions (${cause}) affect this corridor. Try shifting departure with the 0–48h slider.`,
+      hazardWindow,
+      safetyNote,
       accentColor: '#5B21B6',
       bgColor: '#F5F3FF',
       borderColor: '#DDD6FE',
@@ -70,6 +114,8 @@ export function buildRouteVerdict(
       code: 'CAUTION',
       headline: `Severe weather on ${b.severeMiles} mi`,
       detail: `Peak conditions: ${cause}. Verify DOT chain/wind/flood advisories before entering.`,
+      hazardWindow,
+      safetyNote,
       accentColor: '#991B1B',
       bgColor: '#FEF2F2',
       borderColor: '#FECACA',
@@ -79,8 +125,10 @@ export function buildRouteVerdict(
   if (b.highMiles > 0) {
     return {
       code: 'CAUTION',
-      headline: `Safe to roll — watch ${b.highMiles} mi stretch`,
+      headline: `${isBest ? 'Best candidate — ' : ''}watch ${b.highMiles} mi stretch`,
       detail: `No shutdown zones for your ${loadK} load. Slow down for ${cause} and allow extra braking room.`,
+      hazardWindow,
+      safetyNote,
       accentColor: '#9A3412',
       bgColor: '#FFF7ED',
       borderColor: '#FED7AA',
@@ -96,7 +144,9 @@ export function buildRouteVerdict(
     return {
       code: 'ROLL',
       headline: `Safe alternate — ${route.corridorCode} (#${route.rank})`,
-      detail: `No severe weather along ${Math.round(route.distanceMiles).toLocaleString()} mi (${cause}), but ${timeNote} (best option).`,
+      detail: `No severe weather along ${Math.round(route.distanceMiles).toLocaleString()} mi (${cause}), but ${timeNote} (best candidate).`,
+      hazardWindow,
+      safetyNote,
       accentColor: '#0D9488',
       bgColor: '#F0FDFA',
       borderColor: '#99F6E4',
@@ -105,8 +155,10 @@ export function buildRouteVerdict(
 
   return {
     code: 'ROLL',
-    headline: `Clear corridor — best choice (${route.corridorCode})`,
-    detail: `Low/moderate weather across all ${Math.round(route.distanceMiles).toLocaleString()} mi. Peak ${cause} stays within limits for ${loadK}.`,
+    headline: `Best candidate — ${route.corridorCode}`,
+    detail: `Low/moderate weather across ${Math.round(route.distanceMiles).toLocaleString()} mi. Peak ${cause} stays within limits for ${loadK}.`,
+    hazardWindow,
+    safetyNote,
     accentColor: '#166534',
     bgColor: '#F0FDF4',
     borderColor: '#BBF7D0',

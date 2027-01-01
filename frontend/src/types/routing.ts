@@ -125,6 +125,7 @@ export interface PlanResponse {
   routes: RouteOption[]
   recommendedRouteId: string
   heatmapSlices: HeatmapSlice[]
+  fetchedAtIso?: string
   dataSource: DataSourceMode
   statusNotice?: string
 }

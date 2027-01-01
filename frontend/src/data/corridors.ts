@@ -784,6 +784,7 @@ export function buildPreviewPlan(req: PlanRequest): PlanResponse {
     routes: ranked,
     recommendedRouteId: ranked[0].id,
     heatmapSlices,
+    fetchedAtIso: new Date().toISOString(),
     dataSource: 'preview',
     statusNotice:
       'Live backend unreachable — displaying scored preview corridor data.',
