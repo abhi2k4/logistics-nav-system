@@ -19,5 +19,5 @@ frontend/.env
 .vscode/
 .idea/
 
-# Kiro spec configs (keep specs, ignore internal config)
-.kiro/
+# Kiro — keep specs and steering, ignore only internal session config files
+.kiro/specs/**/.config.kiro
