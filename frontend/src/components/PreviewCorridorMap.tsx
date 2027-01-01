@@ -15,11 +15,11 @@ interface PreviewCorridorMapProps {
 }
 
 function buildCurvedTrace(a: FreightHub, b: FreightHub): [number, number][] {
-  const steps = 64
+  const steps = 80
   const dLng = b.lng - a.lng
   const dLat = b.lat - a.lat
   const dist = Math.hypot(dLng, dLat)
-  const arcLift = Math.min(4.2, Math.max(0.8, dist * 0.14))
+  const arcLift = Math.min(4.6, Math.max(0.9, dist * 0.14))
   const nx = dist > 0.001 ? -dLat / dist : 0
   const ny = dist > 0.001 ? dLng / dist : 1
   const sign = ny >= 0 ? 1 : -1
@@ -43,12 +43,12 @@ export function PreviewCorridorMap({
   const containerRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const loadedRef = useRef(false)
+  const traceCoordsRef = useRef<[number, number][]>([])
   const originMarkerRef = useRef<maplibregl.Marker | null>(null)
   const destMarkerRef = useRef<maplibregl.Marker | null>(null)
 
   const { origin, destination } = getPreviewDistanceMiles(originQuery, destinationQuery)
 
-  // Initialize background MapLibre GL map once
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return
 
@@ -56,14 +56,15 @@ export function PreviewCorridorMap({
       container: containerRef.current,
       style: OPEN_FREE_MAP_STYLE,
       center: [-96.5, 39.5],
-      zoom: 4.3,
-      pitch: 34,
+      zoom: 4.5,
+      pitch: 36,
       bearing: -6,
       attributionControl: { compact: true },
     })
 
     let animId = 0
     let dashOffset = 0
+    let pulseT = 0
     const dashSequence: number[][] = [
       [0, 4, 3],
       [0.5, 4, 2.5],
@@ -84,6 +85,7 @@ export function PreviewCorridorMap({
     map.on('load', () => {
       loadedRef.current = true
       const coords = buildCurvedTrace(origin, destination)
+      traceCoordsRef.current = coords
 
       map.addSource('preview-trace', {
         type: 'geojson',
@@ -99,16 +101,26 @@ export function PreviewCorridorMap({
         },
       })
 
+      map.addSource('preview-pulse', {
+        type: 'geojson',
+        data: {
+          type: 'FeatureCollection',
+          features: [
+            {
+              type: 'Feature',
+              geometry: { type: 'Point', coordinates: coords[0] },
+              properties: {},
+            },
+          ],
+        },
+      })
+
       map.addLayer({
         id: 'preview-trace-casing',
         type: 'line',
         source: 'preview-trace',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: {
-          'line-color': '#ffffff',
-          'line-width': 7,
-          'line-opacity': 0.85,
-        },
+        paint: { 'line-color': '#ffffff', 'line-width': 8, 'line-opacity': 0.9 },
       })
 
       map.addLayer({
@@ -116,11 +128,7 @@ export function PreviewCorridorMap({
         type: 'line',
         source: 'preview-trace',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: {
-          'line-color': '#93c5fd',
-          'line-width': 3.5,
-          'line-opacity': 0.75,
-        },
+        paint: { 'line-color': '#93c5fd', 'line-width': 4, 'line-opacity': 0.8 },
       })
 
       map.addLayer({
@@ -128,24 +136,65 @@ export function PreviewCorridorMap({
         type: 'line',
         source: 'preview-trace',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': '#2563EB', 'line-width': 4, 'line-dasharray': [0, 4, 3] },
+      })
+
+      // Live glowing dispatch beacon traveling continuously along the route arc!
+      map.addLayer({
+        id: 'preview-pulse-halo',
+        type: 'circle',
+        source: 'preview-pulse',
         paint: {
-          'line-color': '#2563EB',
-          'line-width': 3.5,
-          'line-dasharray': [0, 4, 3],
+          'circle-radius': 13,
+          'circle-color': '#2563EB',
+          'circle-opacity': 0.24,
         },
       })
 
-      // Subtle animated flowing trace from Origin A -> Destination B
+      map.addLayer({
+        id: 'preview-pulse-dot',
+        type: 'circle',
+        source: 'preview-pulse',
+        paint: {
+          'circle-radius': 5.5,
+          'circle-color': '#2563EB',
+          'circle-stroke-color': '#FFFFFF',
+          'circle-stroke-width': 2.2,
+        },
+      })
+
       let frame = 0
-      const stepDash = () => {
+      const step = () => {
         frame += 1
+        const pts = traceCoordsRef.current
+        if (pts.length > 1) {
+          pulseT = (pulseT + 0.0045) % 1
+          const scaled = pulseT * (pts.length - 1)
+          const idx = Math.floor(scaled)
+          const nextIdx = Math.min(pts.length - 1, idx + 1)
+          const f = scaled - idx
+          const lng = pts[idx][0] + (pts[nextIdx][0] - pts[idx][0]) * f
+          const lat = pts[idx][1] + (pts[nextIdx][1] - pts[idx][1]) * f
+          const pSrc = map.getSource('preview-pulse') as GeoJSONSource | undefined
+          pSrc?.setData({
+            type: 'FeatureCollection',
+            features: [
+              {
+                type: 'Feature',
+                geometry: { type: 'Point', coordinates: [lng, lat] },
+                properties: {},
+              },
+            ],
+          })
+        }
+
         if (frame % 4 === 0 && map.getLayer('preview-trace-dash')) {
           dashOffset = (dashOffset + 1) % dashSequence.length
           map.setPaintProperty('preview-trace-dash', 'line-dasharray', dashSequence[dashOffset])
         }
-        animId = requestAnimationFrame(stepDash)
+        animId = requestAnimationFrame(step)
       }
-      animId = requestAnimationFrame(stepDash)
+      animId = requestAnimationFrame(step)
     })
 
     mapRef.current = map
@@ -160,12 +209,13 @@ export function PreviewCorridorMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Update trace arc, markers & camera bounds cleanly when Origin or Destination changes
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
 
     const coords = buildCurvedTrace(origin, destination)
+    traceCoordsRef.current = coords
+
     if (loadedRef.current) {
       const src = map.getSource('preview-trace') as GeoJSONSource | undefined
       src?.setData({
@@ -204,26 +254,22 @@ export function PreviewCorridorMap({
       .setLngLat([destination.lng, destination.lat])
       .addTo(map)
 
+    // Pan focus neatly in the open upper-center band ABOVE the bottom form dock and LEFT of the 3D truck!
     const bounds = new maplibregl.LngLatBounds()
     for (const c of coords) bounds.extend(c)
     map.fitBounds(bounds, {
-      padding: { top: 48, right: 112, bottom: 48, left: 48 },
-      pitch: 24,
-      bearing: -3,
-      duration: 750,
+      padding: { top: 170, right: 320, bottom: 250, left: 100 },
+      pitch: 36,
+      bearing: -6,
+      duration: 900,
     })
   }, [origin, destination])
 
   return (
     <div
       ref={containerRef}
-      aria-label="Live preview map tracing origin and destination"
-      style={{
-        position: 'absolute',
-        inset: 0,
-        width: '100%',
-        height: '100%',
-      }}
+      aria-label="Full-bleed live preview map tracing origin and destination"
+      style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
     />
   )
 }
