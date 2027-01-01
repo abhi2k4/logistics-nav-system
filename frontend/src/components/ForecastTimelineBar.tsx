@@ -1,3 +1,4 @@
+import { Box, Button, Chip, IconButton, Paper, Slider, Stack, Typography } from '@mui/material'
 import { Pause, Play } from 'lucide-react'
 import { useMemo } from 'react'
 import { RISK_COLORS } from '../lib/riskColors'
@@ -68,184 +69,122 @@ export function ForecastTimelineBar({
   const etaMarkerPct = Math.min(100, (routeEtaHours / 48) * 100)
 
   return (
-    <div
-      style={{
-        background: '#ffffff',
-        border: '1px solid var(--border-strong)',
-        borderRadius: 'var(--radius-md)',
-        boxShadow: 'var(--shadow-overlay)',
-        padding: '10px 14px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 8,
-        userSelect: 'none',
-      }}
+    <Paper
+      variant="outlined"
+      sx={{ p: '10px 14px', borderColor: '#CBD5E1', boxShadow: 'var(--shadow-overlay)', userSelect: 'none' }}
     >
-      {/* Top: Playback Controls + Live Plain-English Driver Cab Readout */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 12,
-          flexWrap: 'wrap',
-        }}
+      <Stack
+        direction="row"
+        sx={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1, mb: 1 }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <button
-            type="button"
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+          <IconButton
+            size="small"
             onClick={onTogglePlay}
             aria-label={isPlaying ? 'Pause forecast playback' : 'Play 48-hour forecast'}
-            style={{
-              width: 30,
-              height: 30,
-              borderRadius: 'var(--radius-sm)',
-              border: 'none',
-              background: '#0f172a',
-              color: '#ffffff',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-            }}
+            sx={{ width: 30, height: 30, bgcolor: '#0F172A', color: '#FFFFFF', borderRadius: 1, '&:hover': { bgcolor: '#1E293B' } }}
           >
-            {isPlaying ? <Pause size={13} /> : <Play size={13} style={{ marginLeft: 1 }} />}
-          </button>
+            {isPlaying ? <Pause size={13} /> : <Play size={13} />}
+          </IconButton>
 
-          <button
-            type="button"
+          <Button
+            size="small"
+            variant="outlined"
+            color="inherit"
             onClick={onCycleSpeed}
-            className="font-data"
-            style={{
-              height: 30,
-              padding: '0 8px',
-              borderRadius: 'var(--radius-sm)',
-              border: '1px solid var(--border)',
-              background: '#f8fafc',
-              fontSize: 11,
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
+            sx={{ minWidth: 38, height: 30, fontFamily: 'var(--font-data)', fontSize: 11, borderColor: '#CBD5E1' }}
           >
             {speed}x
-          </button>
+          </Button>
 
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 7 }}>
-            <span className="font-data" style={{ fontSize: 13.5, fontWeight: 600 }}>
-              T+{String(forecastHour).padStart(2, '0')}h
-            </span>
-            {activeSlice && (
-              <span className="font-data" style={{ fontSize: 11, color: 'var(--ink-muted)' }}>
-                {formatClockShort(activeSlice.timestampIso)}
-              </span>
-            )}
-          </div>
-        </div>
+          <Typography sx={{ fontFamily: 'var(--font-data)', fontSize: 13.5, fontWeight: 600 }}>
+            T+{String(forecastHour).padStart(2, '0')}h
+          </Typography>
+          {activeSlice && (
+            <Typography sx={{ fontFamily: 'var(--font-data)', fontSize: 11, color: 'text.secondary' }}>
+              {formatClockShort(activeSlice.timestampIso)}
+            </Typography>
+          )}
+        </Stack>
 
-        {/* Live Driver Position Readout */}
         {truckCp && (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              fontSize: 11.5,
-              color: 'var(--ink-secondary)',
-            }}
-          >
-            <span className="font-data" style={{ fontWeight: 600, color: 'var(--ink-primary)' }}>
+          <Stack direction="row" spacing={1} sx={{ alignItems: 'center', fontSize: 11.5 }}>
+            <Typography sx={{ fontFamily: 'var(--font-data)', fontSize: 11.5, fontWeight: 600 }}>
               MI {truckCp.mileMarker}
-            </span>
-            <span>{truckCp.locationLabel}</span>
-            <span className="font-data">{Math.round(truckCp.weather.windMph)} mph wind</span>
-            <span
-              style={{
-                padding: '1px 6px',
-                borderRadius: 3,
+            </Typography>
+            <Typography variant="caption" color="text.secondary" noWrap sx={{ maxWidth: 190 }}>
+              {truckCp.locationLabel}
+            </Typography>
+            <Typography sx={{ fontFamily: 'var(--font-data)', fontSize: 11, color: 'text.secondary' }}>
+              {Math.round(truckCp.weather.windMph)} mph wind
+            </Typography>
+            <Chip
+              size="small"
+              label={cpMeta.shortLabel}
+              sx={{
+                height: 20,
+                fontFamily: 'var(--font-data)',
                 fontSize: 10,
-                fontWeight: 600,
-                background: cpMeta.tintBg,
+                bgcolor: cpMeta.tintBg,
                 color: cpMeta.text,
                 border: `1px solid ${cpMeta.border}`,
               }}
-            >
-              {cpMeta.shortLabel}
-            </span>
-          </div>
+            />
+          </Stack>
         )}
-      </div>
+      </Stack>
 
-      {/* 48h Hazard Track + Scrubber */}
-      <div style={{ position: 'relative' }}>
-        <div
+      <Box sx={{ position: 'relative' }}>
+        <Box
           aria-hidden="true"
-          style={{
+          sx={{
             display: 'grid',
             gridTemplateColumns: 'repeat(49, 1fr)',
             alignItems: 'end',
-            gap: 2,
+            gap: '2px',
             height: 16,
-            marginBottom: 4,
             position: 'relative',
           }}
         >
           {hourlyBars.map((bar) => (
-            <div
+            <Box
               key={bar.hour}
               onClick={() => onChangeHour(bar.hour)}
-              style={{
+              sx={{
                 height: `${bar.heightPct}%`,
-                background: bar.color,
+                bgcolor: bar.color,
                 opacity: bar.hour === forecastHour ? 1 : bar.hour < forecastHour ? 0.62 : 0.28,
                 cursor: 'pointer',
               }}
             />
           ))}
           {routeEtaHours > 0 && routeEtaHours <= 48 && (
-            <div
+            <Box
               title={`Destination ETA ~T+${routeEtaHours.toFixed(1)}h`}
-              style={{
-                position: 'absolute',
-                left: `${etaMarkerPct}%`,
-                top: -2,
-                bottom: -2,
-                width: 2,
-                background: '#0f172a',
-                pointerEvents: 'none',
-              }}
+              sx={{ position: 'absolute', left: `${etaMarkerPct}%`, top: -2, bottom: -2, width: 2, bgcolor: '#0F172A', pointerEvents: 'none' }}
             />
           )}
-        </div>
+        </Box>
 
-        <input
-          type="range"
+        <Slider
+          size="small"
           min={0}
           max={48}
           step={1}
           value={forecastHour}
-          onChange={(e) => onChangeHour(Number(e.target.value))}
-          className="dispatch-slider"
+          onChange={(_, v) => onChangeHour(v as number)}
           aria-label="0 to 48 hour forecast slider"
+          sx={{ py: 1, display: 'block' }}
         />
 
-        <div
-          className="font-data"
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            fontSize: 10,
-            color: 'var(--ink-muted)',
-            marginTop: 4,
-          }}
-        >
+        <Stack direction="row" sx={{ justifyContent: 'space-between', fontFamily: 'var(--font-data)', fontSize: 10, color: 'text.secondary' }}>
           <span>0h Dep</span>
           <span>12h</span>
           <span>24h</span>
           <span>36h</span>
           <span>48h</span>
-        </div>
-      </div>
-    </div>
+        </Stack>
+      </Box>
+    </Paper>
   )
 }

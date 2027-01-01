@@ -1,4 +1,5 @@
 import type { Checkpoint, RouteOption } from '../types/routing'
+import { RISK_COLORS } from './riskColors'
 import { formatDuration } from './riskEngine'
 
 export type DriverVerdictCode = 'ROLL' | 'CAUTION' | 'REROUTE' | 'HOLD'
@@ -13,7 +14,8 @@ export interface DriverVerdict {
 }
 
 /**
- * Plain-English verdict so a driver immediately understands what they are looking at.
+ * Plain-English verdict so a driver immediately understands the call to action.
+ * Colors come from RISK_COLORS — never inline hex here.
  */
 export function buildRouteVerdict(
   route: RouteOption,
@@ -22,6 +24,10 @@ export function buildRouteVerdict(
 ): DriverVerdict {
   const b = route.breakdown
   const loadK = `${Number((loadWeightLb / 1000).toFixed(1))}k lb`
+  const noTravelColors = RISK_COLORS.no_travel
+  const severeColors = RISK_COLORS.severe
+  const highColors = RISK_COLORS.high
+  const lowColors = RISK_COLORS.low
 
   if (b.noTravelMiles > 0) {
     const canReroute = recommended.id !== route.id && recommended.breakdown.noTravelMiles === 0
@@ -31,18 +37,18 @@ export function buildRouteVerdict(
         code: 'REROUTE',
         headline: `Take ${recommended.corridorCode} instead`,
         detail: `${route.corridorCode} hits ${b.noTravelMiles} mi of No Travel conditions (${Math.round(b.peakWindMph)} mph wind) for your ${loadK} load. ${recommended.corridorCode} adds ${formatDuration(extraMin)} and avoids it.`,
-        accentColor: '#5B21B6',
-        bgColor: '#F5F3FF',
-        borderColor: '#DDD6FE',
+        accentColor: noTravelColors.text,
+        bgColor: noTravelColors.tintBg,
+        borderColor: noTravelColors.border,
       }
     }
     return {
       code: 'HOLD',
       headline: `Hold departure — ${b.noTravelMiles} mi No Travel`,
       detail: `All corridors cross unsafe conditions (${Math.round(b.peakWindMph)} mph wind, ${b.peakSnowInHr.toFixed(1)}"/hr snow). Delay departure using the 0–48h slider below.`,
-      accentColor: '#5B21B6',
-      bgColor: '#F5F3FF',
-      borderColor: '#DDD6FE',
+      accentColor: noTravelColors.text,
+      bgColor: noTravelColors.tintBg,
+      borderColor: noTravelColors.border,
     }
   }
 
@@ -51,9 +57,9 @@ export function buildRouteVerdict(
       code: 'CAUTION',
       headline: `Severe weather on ${b.severeMiles} mi`,
       detail: `Expect peak ${Math.round(b.peakWindMph)} mph winds or heavy precipitation (${b.peakRainInHr.toFixed(2)}"/hr rain, ${b.peakSnowInHr.toFixed(1)}"/hr snow). Verify chain/wind advisories before entering.`,
-      accentColor: '#991B1B',
-      bgColor: '#FEF2F2',
-      borderColor: '#FECACA',
+      accentColor: severeColors.text,
+      bgColor: severeColors.tintBg,
+      borderColor: severeColors.border,
     }
   }
 
@@ -62,9 +68,9 @@ export function buildRouteVerdict(
       code: 'CAUTION',
       headline: `Safe to roll — watch ${b.highMiles} mi stretch`,
       detail: `No shutdown zones for your ${loadK} load. Reduce speed in ${Math.round(b.peakWindMph)} mph gusts and allow extra braking room.`,
-      accentColor: '#9A3412',
-      bgColor: '#FFF7ED',
-      borderColor: '#FED7AA',
+      accentColor: highColors.text,
+      bgColor: highColors.tintBg,
+      borderColor: highColors.border,
     }
   }
 
@@ -72,9 +78,9 @@ export function buildRouteVerdict(
     code: 'ROLL',
     headline: `Clear corridor — best choice (${route.corridorCode})`,
     detail: `Low/moderate weather across all ${route.distanceMiles.toLocaleString()} mi. Peak wind ${Math.round(b.peakWindMph)} mph stays well inside limits for ${loadK}.`,
-    accentColor: '#166534',
-    bgColor: '#F0FDF4',
-    borderColor: '#BBF7D0',
+    accentColor: lowColors.text,
+    bgColor: lowColors.tintBg,
+    borderColor: lowColors.border,
   }
 }
 

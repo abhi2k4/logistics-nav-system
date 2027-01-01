@@ -1,3 +1,17 @@
+import {
+  Box,
+  Chip,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  ToggleButton,
+  ToggleButtonGroup,
+  Typography,
+} from '@mui/material'
 import { useState } from 'react'
 import { describeCheckpointAction } from '../lib/driverAdvice'
 import { RISK_COLORS } from '../lib/riskColors'
@@ -11,10 +25,6 @@ interface CheckpointDataTableProps {
   onSelectCheckpoint: (index: number, etaHour: number) => void
 }
 
-/**
- * Dense industrial checkpoint data table (.kiro §5.3: weather data tables, not cards).
- * Defaults to highlighting hazard checkpoints so a driver scans trouble spots in 2 seconds.
- */
 export function CheckpointDataTable({
   route,
   loadWeightLb,
@@ -22,7 +32,6 @@ export function CheckpointDataTable({
   onSelectCheckpoint,
 }: CheckpointDataTableProps) {
   const [filterMode, setFilterMode] = useState<'hazards' | 'all'>('hazards')
-
   const hazardCps = route.checkpoints.filter((c) => c.risk.score >= 1)
   const visibleCps =
     filterMode === 'hazards' && hazardCps.length > 0
@@ -30,158 +39,110 @@ export function CheckpointDataTable({
       : route.checkpoints
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: 1 }}>
-      {/* Table Header Controls */}
-      <div
-        style={{
-          padding: '8px 14px',
-          background: '#f8fafc',
-          borderBottom: '1px solid var(--border)',
-          display: 'flex',
-          alignItems: 'center',
+    <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: 1 }}>
+      <Stack
+        direction="row"
+        sx={{
           justifyContent: 'space-between',
-          gap: 8,
+          alignItems: 'center',
+          px: 1.75,
+          py: 0.9,
+          bgcolor: '#F8FAFC',
+          borderBottom: '1px solid #E2E8F0',
         }}
       >
-        <span className="font-data" style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--ink-muted)', letterSpacing: '0.05em' }}>
+        <Typography sx={{ fontFamily: 'var(--font-data)', fontSize: 10.5, fontWeight: 600, color: 'text.secondary' }}>
           CHECKPOINTS ({visibleCps.length}/{route.checkpoints.length})
-        </span>
-        <div style={{ display: 'flex', gap: 4 }}>
-          <button
-            type="button"
-            onClick={() => setFilterMode('hazards')}
-            style={{
-              height: 22,
-              padding: '0 7px',
-              border: filterMode === 'hazards' ? '1px solid #0f172a' : '1px solid var(--border)',
-              borderRadius: 2,
-              background: filterMode === 'hazards' ? '#0f172a' : '#ffffff',
-              color: filterMode === 'hazards' ? '#ffffff' : 'var(--ink-secondary)',
-              fontSize: 10.5,
-              fontWeight: 500,
-              cursor: 'pointer',
-            }}
-          >
+        </Typography>
+        <ToggleButtonGroup
+          exclusive
+          size="small"
+          value={filterMode}
+          onChange={(_, val) => {
+            if (val === 'hazards' || val === 'all') setFilterMode(val)
+          }}
+        >
+          <ToggleButton value="hazards" sx={{ height: 22, px: 1, fontSize: 10.5 }}>
             Hazards ({hazardCps.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setFilterMode('all')}
-            style={{
-              height: 22,
-              padding: '0 7px',
-              border: filterMode === 'all' ? '1px solid #0f172a' : '1px solid var(--border)',
-              borderRadius: 2,
-              background: filterMode === 'all' ? '#0f172a' : '#ffffff',
-              color: filterMode === 'all' ? '#ffffff' : 'var(--ink-secondary)',
-              fontSize: 10.5,
-              fontWeight: 500,
-              cursor: 'pointer',
-            }}
-          >
+          </ToggleButton>
+          <ToggleButton value="all" sx={{ height: 22, px: 1, fontSize: 10.5 }}>
             All
-          </button>
-        </div>
-      </div>
+          </ToggleButton>
+        </ToggleButtonGroup>
+      </Stack>
 
-      {/* Column Labels */}
-      <div
-        className="font-data"
-        style={{
-          display: 'grid',
-          gridTemplateColumns: '48px 1fr 56px 52px',
-          gap: 6,
-          padding: '5px 14px',
-          fontSize: 9.5,
-          color: 'var(--ink-muted)',
-          borderBottom: '1px solid var(--border)',
-          background: '#ffffff',
-        }}
-      >
-        <span>MILE</span>
-        <span>LOCATION / ETA</span>
-        <span style={{ textAlign: 'right' }}>WIND</span>
-        <span style={{ textAlign: 'right' }}>RISK</span>
-      </div>
-
-      {/* Scrollable Data Rows */}
-      <div style={{ flex: 1, overflowY: 'auto' }}>
+      <TableContainer sx={{ flex: 1, overflowY: 'auto' }}>
         {hazardCps.length === 0 && filterMode === 'hazards' ? (
-          <div style={{ padding: '14px', fontSize: 12, color: '#166534', background: '#f0fdf4' }}>
-            All {route.checkpoints.length} checkpoints are Low risk. Switch to <strong>All</strong> to inspect individual mileposts.
-          </div>
+          <Box sx={{ p: 1.75, fontSize: 12, color: '#166534', bgcolor: '#F0FDF4' }}>
+            All {route.checkpoints.length} checkpoints are Low risk. Switch to <strong>All</strong> to inspect mileposts.
+          </Box>
         ) : (
-          visibleCps.map((cp) => {
-            const rc = RISK_COLORS[cp.risk.level]
-            const isActive = cp.index === activeCheckpointIndex
-            return (
-              <button
-                key={cp.index}
-                type="button"
-                onClick={() => onSelectCheckpoint(cp.index, Math.min(48, Math.round(cp.etaOffsetHours)))}
-                title={describeCheckpointAction(cp, loadWeightLb)}
-                style={{
-                  width: '100%',
-                  textAlign: 'left',
-                  display: 'grid',
-                  gridTemplateColumns: '48px 1fr 56px 52px',
-                  gap: 6,
-                  alignItems: 'center',
-                  padding: '8px 14px',
-                  border: 'none',
-                  borderBottom: '1px solid #f1f5f9',
-                  borderLeft: `3px solid ${isActive ? '#0f172a' : 'transparent'}`,
-                  background: isActive ? '#f1f5f9' : '#ffffff',
-                  cursor: 'pointer',
-                }}
-              >
-                <span className="font-data" style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--ink-primary)' }}>
-                  {cp.mileMarker}
-                </span>
-                <span style={{ minWidth: 0 }}>
-                  <span
-                    style={{
-                      display: 'block',
-                      fontSize: 12,
-                      fontWeight: 500,
-                      color: 'var(--ink-primary)',
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                    }}
+          <Table size="small" stickyHeader>
+            <TableHead>
+              <TableRow>
+                <TableCell sx={{ fontFamily: 'var(--font-data)', fontSize: 9.5, py: 0.6, px: 1.5, color: 'text.secondary' }}>
+                  MILE
+                </TableCell>
+                <TableCell sx={{ fontFamily: 'var(--font-data)', fontSize: 9.5, py: 0.6, px: 0.75, color: 'text.secondary' }}>
+                  LOCATION / ETA
+                </TableCell>
+                <TableCell align="right" sx={{ fontFamily: 'var(--font-data)', fontSize: 9.5, py: 0.6, px: 0.75, color: 'text.secondary' }}>
+                  WIND
+                </TableCell>
+                <TableCell align="right" sx={{ fontFamily: 'var(--font-data)', fontSize: 9.5, py: 0.6, px: 1.5, color: 'text.secondary' }}>
+                  RISK
+                </TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {visibleCps.map((cp) => {
+                const rc = RISK_COLORS[cp.risk.level]
+                const isActive = cp.index === activeCheckpointIndex
+                return (
+                  <TableRow
+                    key={cp.index}
+                    hover
+                    selected={isActive}
+                    onClick={() => onSelectCheckpoint(cp.index, Math.min(48, Math.round(cp.etaOffsetHours)))}
+                    title={describeCheckpointAction(cp, loadWeightLb)}
+                    sx={{ cursor: 'pointer', borderLeft: `3px solid ${isActive ? '#0F172A' : 'transparent'}` }}
                   >
-                    {cp.locationLabel}
-                  </span>
-                  <span className="font-data" style={{ display: 'block', fontSize: 10, color: 'var(--ink-muted)' }}>
-                    {formatEtaTime(cp.etaIso)}
-                    {cp.risk.loadEscalated ? ' · LOAD RULE' : ''}
-                  </span>
-                </span>
-                <span className="font-data" style={{ textAlign: 'right', fontSize: 11.5, color: 'var(--ink-secondary)' }}>
-                  {Math.round(cp.weather.windMph)} mph
-                </span>
-                <span style={{ textAlign: 'right' }}>
-                  <span
-                    className="font-data"
-                    style={{
-                      display: 'inline-block',
-                      fontSize: 9.5,
-                      fontWeight: 600,
-                      padding: '1px 5px',
-                      borderRadius: 2,
-                      background: rc.tintBg,
-                      color: rc.text,
-                      border: `1px solid ${rc.border}`,
-                    }}
-                  >
-                    {rc.shortLabel}
-                  </span>
-                </span>
-              </button>
-            )
-          })
+                    <TableCell sx={{ fontFamily: 'var(--font-data)', fontSize: 11.5, fontWeight: 600, px: 1.5, py: 0.9 }}>
+                      {cp.mileMarker}
+                    </TableCell>
+                    <TableCell sx={{ px: 0.75, py: 0.9, maxWidth: 165 }}>
+                      <Typography variant="body2" noWrap sx={{ fontWeight: 500, fontSize: 12 }}>
+                        {cp.locationLabel}
+                      </Typography>
+                      <Typography variant="caption" sx={{ fontFamily: 'var(--font-data)', fontSize: 10, color: 'text.secondary' }}>
+                        {formatEtaTime(cp.etaIso)}
+                        {cp.risk.loadEscalated ? ' · LOAD RULE' : ''}
+                      </Typography>
+                    </TableCell>
+                    <TableCell align="right" sx={{ fontFamily: 'var(--font-data)', fontSize: 11.5, px: 0.75, py: 0.9, whiteSpace: 'nowrap' }}>
+                      {Math.round(cp.weather.windMph)} mph
+                    </TableCell>
+                    <TableCell align="right" sx={{ px: 1.5, py: 0.9 }}>
+                      <Chip
+                        size="small"
+                        label={rc.shortLabel}
+                        sx={{
+                          height: 19,
+                          fontFamily: 'var(--font-data)',
+                          fontSize: 9.5,
+                          bgcolor: rc.tintBg,
+                          color: rc.text,
+                          border: `1px solid ${rc.border}`,
+                        }}
+                      />
+                    </TableCell>
+                  </TableRow>
+                )
+              })}
+            </TableBody>
+          </Table>
         )}
-      </div>
-    </div>
+      </TableContainer>
+    </Box>
   )
 }

@@ -1,4 +1,19 @@
-import { AnimatePresence, motion } from 'framer-motion'
+import {
+  Box,
+  Chip,
+  Divider,
+  Drawer,
+  IconButton,
+  Paper,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Typography,
+} from '@mui/material'
 import { X } from 'lucide-react'
 import { RISK_COLORS } from '../lib/riskColors'
 
@@ -8,242 +23,147 @@ interface RiskRulesModalProps {
   onClose: () => void
 }
 
-export function RiskRulesModal({
-  open,
-  loadWeightLb,
-  onClose,
-}: RiskRulesModalProps) {
+export function RiskRulesModal({ open, loadWeightLb, onClose }: RiskRulesModalProps) {
   const isOver30k = loadWeightLb > 30_000
   const isOver40k = loadWeightLb > 40_000
 
   return (
-    <AnimatePresence>
-      {open && (
-        <>
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-            style={{
-              position: 'fixed',
-              inset: 0,
-              background: 'rgba(17, 19, 21, 0.36)',
-              zIndex: 1200,
-            }}
-          />
-          <motion.aside
-            role="dialog"
-            aria-modal="true"
-            aria-label="Weather risk and load rules"
-            initial={{ x: '100%' }}
-            animate={{ x: 0 }}
-            exit={{ x: '100%' }}
-            transition={{ type: 'spring', stiffness: 360, damping: 36 }}
-            style={{
-              position: 'fixed',
-              top: 0,
-              right: 0,
-              bottom: 0,
-              width: 'min(480px, 100vw)',
-              background: '#FFFFFF',
-              borderLeft: '1px solid var(--border)',
-              zIndex: 1201,
-              display: 'flex',
-              flexDirection: 'column',
-              padding: '24px 28px',
-              overflowY: 'auto',
-            }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                paddingBottom: 16,
-                borderBottom: '1px solid var(--border)',
-                marginBottom: 20,
-              }}
-            >
-              <div>
-                <p
-                  className="font-mono"
-                  style={{
-                    fontSize: 10.5,
-                    color: 'var(--ink-muted)',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.08em',
-                  }}
-                >
-                  Spotter Assessment Spec
-                </p>
-                <h2
-                  className="font-display"
-                  style={{ fontSize: 20, fontWeight: 700, letterSpacing: '-0.02em', marginTop: 2 }}
-                >
-                  Risk &amp; Load Rules Matrix
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Close risk rules"
-                style={{
-                  width: 32,
-                  height: 32,
-                  border: '1px solid var(--border)',
-                  background: '#f8fafc',
-                  borderRadius: 'var(--radius-sm)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                }}
+    <Drawer
+      anchor="right"
+      open={open}
+      onClose={onClose}
+      slotProps={{ paper: { sx: { width: { xs: '100vw', sm: 480 }, p: 3 } } }}
+    >
+      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', pb: 2 }}>
+        <Box>
+          <Typography variant="overline" sx={{ fontFamily: 'var(--font-data)', color: 'text.secondary', letterSpacing: '0.08em' }}>
+            Spotter Assessment Spec
+          </Typography>
+          <Typography variant="h6">Risk &amp; Load Rules Matrix</Typography>
+        </Box>
+        <IconButton onClick={onClose} aria-label="Close risk rules" size="small" sx={{ border: '1px solid #E2E8F0', borderRadius: 1 }}>
+          <X size={16} />
+        </IconButton>
+      </Stack>
+
+      <Divider sx={{ mb: 2.5 }} />
+
+      <Stack spacing={3}>
+        <Box>
+          <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 1 }}>
+            Checkpoint Weather Thresholds
+          </Typography>
+          <TableContainer component={Paper} variant="outlined">
+            <Table size="small">
+              <TableHead>
+                <TableRow sx={{ bgcolor: '#F8FAFC' }}>
+                  <TableCell sx={{ fontWeight: 600 }}>Factor</TableCell>
+                  <TableCell sx={{ color: RISK_COLORS.low.text }}>Low</TableCell>
+                  <TableCell sx={{ color: RISK_COLORS.moderate.text }}>Mod</TableCell>
+                  <TableCell sx={{ color: RISK_COLORS.high.text }}>High</TableCell>
+                  <TableCell sx={{ color: RISK_COLORS.severe.text }}>Severe</TableCell>
+                  <TableCell sx={{ color: RISK_COLORS.no_travel.text }}>Stop</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody sx={{ '& td': { fontFamily: 'var(--font-data)', fontSize: 11.5 } }}>
+                <TableRow>
+                  <TableCell sx={{ fontWeight: 600 }}>Wind</TableCell>
+                  <TableCell>&lt;25</TableCell>
+                  <TableCell>25–34</TableCell>
+                  <TableCell>35–44</TableCell>
+                  <TableCell>45–54</TableCell>
+                  <TableCell sx={{ fontWeight: 600 }}>≥55 mph</TableCell>
+                </TableRow>
+                <TableRow>
+                  <TableCell sx={{ fontWeight: 600 }}>Rain</TableCell>
+                  <TableCell>&lt;0.10</TableCell>
+                  <TableCell>0.10–0.25</TableCell>
+                  <TableCell>0.25–0.50</TableCell>
+                  <TableCell>0.50–1.00</TableCell>
+                  <TableCell sx={{ fontWeight: 600 }}>&gt;1.00"/h</TableCell>
+                </TableRow>
+                <TableRow>
+                  <TableCell sx={{ fontWeight: 600 }}>Snow</TableCell>
+                  <TableCell>&lt;0.5</TableCell>
+                  <TableCell>0.5–1.0</TableCell>
+                  <TableCell>1.0–2.0</TableCell>
+                  <TableCell>2.0–3.0</TableCell>
+                  <TableCell sx={{ fontWeight: 600 }}>&gt;3.0"/h</TableCell>
+                </TableRow>
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </Box>
+
+        <Box>
+          <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
+            <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
+              Load Weight Escalation Rules
+            </Typography>
+            <Chip
+              size="small"
+              label={`Active: ${loadWeightLb.toLocaleString()} lb`}
+              sx={{ fontFamily: 'var(--font-data)', fontSize: 11, bgcolor: '#EFF6FF', color: '#1D4ED8' }}
+            />
+          </Stack>
+          <Stack spacing={1}>
+            {[
+              { rule: '≥55 mph wind → No Travel', sub: 'Applies to any load weight.', active: true },
+              {
+                rule: '45–54 mph + >30,000 lb → No Travel',
+                sub: isOver30k ? 'Triggered by your current load weight.' : 'Inactive below 30,001 lb.',
+                active: isOver30k,
+              },
+              {
+                rule: '35–44 mph + >40,000 lb → Severe',
+                sub: isOver40k ? 'Triggered by your current load weight.' : 'Inactive below 40,001 lb.',
+                active: isOver40k,
+              },
+            ].map((item) => (
+              <Paper
+                key={item.rule}
+                variant="outlined"
+                sx={{ p: 1.5, borderColor: item.active ? '#0F172A' : '#E2E8F0', bgcolor: item.active ? '#F8FAFC' : '#FFFFFF' }}
               >
-                <X size={15} />
-              </button>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
-              <section>
-                <h3 style={{ fontSize: 12.5, fontWeight: 600, marginBottom: 10 }}>
-                  Checkpoint Weather Thresholds
-                </h3>
-                <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)' }}>
-                  <table
-                    style={{
-                      width: '100%',
-                      borderCollapse: 'collapse',
-                      fontSize: 11.5,
-                      textAlign: 'left',
+                <Stack direction="row" spacing={1} sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Box>
+                    <Typography sx={{ fontFamily: 'var(--font-data)', fontSize: 12, fontWeight: 600 }}>
+                      {item.rule}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {item.sub}
+                    </Typography>
+                  </Box>
+                  <Chip
+                    size="small"
+                    label={item.active ? 'ACTIVE' : 'STANDBY'}
+                    sx={{
+                      height: 20,
+                      fontFamily: 'var(--font-data)',
+                      fontSize: 10,
+                      bgcolor: item.active ? '#0F172A' : '#F1F5F9',
+                      color: item.active ? '#FFFFFF' : '#64748B',
                     }}
-                  >
-                    <thead>
-                      <tr style={{ background: 'var(--bg-subtle)', borderBottom: '1px solid var(--border)' }}>
-                        <th style={{ padding: '8px 10px', fontWeight: 600 }}>Factor</th>
-                        <th style={{ padding: '8px 8px', color: RISK_COLORS.low.text }}>Low</th>
-                        <th style={{ padding: '8px 8px', color: RISK_COLORS.moderate.text }}>Mod</th>
-                        <th style={{ padding: '8px 8px', color: RISK_COLORS.high.text }}>High</th>
-                        <th style={{ padding: '8px 8px', color: RISK_COLORS.severe.text }}>Severe</th>
-                        <th style={{ padding: '8px 8px', color: RISK_COLORS.no_travel.text }}>Stop</th>
-                      </tr>
-                    </thead>
-                    <tbody className="font-mono">
-                      <tr style={{ borderBottom: '1px solid var(--border-subtle)' }}>
-                        <td style={{ padding: '8px 10px', fontWeight: 600 }}>Wind</td>
-                        <td style={{ padding: '8px 8px' }}>&lt;25</td>
-                        <td style={{ padding: '8px 8px' }}>25–34</td>
-                        <td style={{ padding: '8px 8px' }}>35–44</td>
-                        <td style={{ padding: '8px 8px' }}>45–54</td>
-                        <td style={{ padding: '8px 8px', fontWeight: 600 }}>≥55 mph</td>
-                      </tr>
-                      <tr style={{ borderBottom: '1px solid var(--border-subtle)' }}>
-                        <td style={{ padding: '8px 10px', fontWeight: 600 }}>Rain</td>
-                        <td style={{ padding: '8px 8px' }}>&lt;0.10</td>
-                        <td style={{ padding: '8px 8px' }}>0.10–0.25</td>
-                        <td style={{ padding: '8px 8px' }}>0.25–0.50</td>
-                        <td style={{ padding: '8px 8px' }}>0.50–1.00</td>
-                        <td style={{ padding: '8px 8px', fontWeight: 600 }}>&gt;1.00"/h</td>
-                      </tr>
-                      <tr>
-                        <td style={{ padding: '8px 10px', fontWeight: 600 }}>Snow</td>
-                        <td style={{ padding: '8px 8px' }}>&lt;0.5</td>
-                        <td style={{ padding: '8px 8px' }}>0.5–1.0</td>
-                        <td style={{ padding: '8px 8px' }}>1.0–2.0</td>
-                        <td style={{ padding: '8px 8px' }}>2.0–3.0</td>
-                        <td style={{ padding: '8px 8px', fontWeight: 600 }}>&gt;3.0"/h</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              </section>
+                  />
+                </Stack>
+              </Paper>
+            ))}
+          </Stack>
+        </Box>
 
-              <section>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                  <h3 style={{ fontSize: 12.5, fontWeight: 600 }}>
-                    Load Weight Escalation Rules
-                  </h3>
-                  <span className="font-data" style={{ fontSize: 11, color: 'var(--accent-blue)', fontWeight: 600 }}>
-                    Active: {loadWeightLb.toLocaleString()} lb
-                  </span>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {[
-                    {
-                      rule: '≥55 mph wind → No Travel',
-                      sub: 'Applies to any load weight.',
-                      active: true,
-                    },
-                    {
-                      rule: '45–54 mph + >30,000 lb → No Travel',
-                      sub: isOver30k ? 'Triggered by your current load weight.' : 'Inactive below 30,001 lb.',
-                      active: isOver30k,
-                    },
-                    {
-                      rule: '35–44 mph + >40,000 lb → Severe',
-                      sub: isOver40k ? 'Triggered by your current load weight.' : 'Inactive below 40,001 lb.',
-                      active: isOver40k,
-                    },
-                  ].map((item) => (
-                    <div
-                      key={item.rule}
-                      style={{
-                        padding: '10px 12px',
-                        borderRadius: 'var(--radius-sm)',
-                        border: item.active
-                          ? '1px solid var(--ink-primary)'
-                          : '1px solid var(--border)',
-                        background: item.active ? '#f8fafc' : '#FFFFFF',
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        gap: 10,
-                      }}
-                    >
-                      <div>
-                        <div className="font-mono" style={{ fontSize: 12, fontWeight: 600 }}>
-                          {item.rule}
-                        </div>
-                        <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)', marginTop: 2 }}>
-                          {item.sub}
-                        </div>
-                      </div>
-                      <span
-                        className="font-mono"
-                        style={{
-                          fontSize: 10,
-                          fontWeight: 600,
-                          textTransform: 'uppercase',
-                          padding: '2px 6px',
-                          borderRadius: 2,
-                          background: item.active ? 'var(--bg-dark)' : 'var(--bg-app)',
-                          color: item.active ? 'var(--ink-inverse)' : 'var(--ink-muted)',
-                        }}
-                      >
-                        {item.active ? 'Active' : 'Standby'}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </section>
-
-              <section>
-                <h3 style={{ fontSize: 12.5, fontWeight: 600, marginBottom: 8 }}>
-                  Route Recommendation Priority
-                </h3>
-                <ol style={{ margin: 0, paddingLeft: 18, fontSize: 12.5, color: 'var(--ink-secondary)', lineHeight: 1.75 }}>
-                  <li><strong>Fewest No Travel miles</strong> (hard safety gate)</li>
-                  <li><strong>Fewest Severe miles</strong></li>
-                  <li><strong>Fewest High miles</strong></li>
-                  <li><strong>Lowest average risk score</strong> across checkpoints</li>
-                  <li><strong>Shortest travel time</strong></li>
-                </ol>
-              </section>
-            </div>
-          </motion.aside>
-        </>
-      )}
-    </AnimatePresence>
+        <Box>
+          <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 1 }}>
+            Route Recommendation Priority
+          </Typography>
+          <Box component="ol" sx={{ m: 0, pl: 2.5, fontSize: 13, color: 'text.secondary', lineHeight: 1.8 }}>
+            <li><strong>Fewest No Travel miles</strong> (hard safety gate)</li>
+            <li><strong>Fewest Severe miles</strong></li>
+            <li><strong>Fewest High miles</strong></li>
+            <li><strong>Lowest average risk score</strong> across checkpoints</li>
+            <li><strong>Shortest travel time</strong></li>
+          </Box>
+        </Box>
+      </Stack>
+    </Drawer>
   )
 }

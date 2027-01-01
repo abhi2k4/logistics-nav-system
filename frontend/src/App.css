@@ -41,6 +41,20 @@
 }
 
 @media (max-width: 960px) {
+  .setup-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .floating-rig-stage,
+  .preview-telemetry-pill {
+    display: none !important;
+  }
+
+  .immersive-rail {
+    position: relative !important;
+    width: 100% !important;
+  }
+
   .app-shell {
     height: auto;
     min-height: 100svh;

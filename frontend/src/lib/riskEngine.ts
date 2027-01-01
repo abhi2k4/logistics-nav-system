@@ -8,78 +8,15 @@ import type {
   WeatherSample,
 } from '../types/routing'
 
-import { RISK_COLORS } from './riskColors'
-
-export const RISK_ORDER: Record<RiskLevel, number> = {
+// RISK_ORDER is module-internal — used by maxRisk() and computeRouteBreakdown().
+// Do not export: callers that need colour/label data must use RISK_COLORS from riskColors.ts.
+const RISK_ORDER: Record<RiskLevel, number> = {
   unknown: -1,
   low: 0,
   moderate: 1,
   high: 2,
   severe: 3,
   no_travel: 4,
-}
-
-export const RISK_LABELS: Record<RiskLevel, string> = {
-  low: RISK_COLORS.low.label,
-  moderate: RISK_COLORS.moderate.label,
-  high: RISK_COLORS.high.label,
-  severe: RISK_COLORS.severe.label,
-  no_travel: RISK_COLORS.no_travel.label,
-  unknown: RISK_COLORS.unknown.label,
-}
-
-export const RISK_META: Record<
-  RiskLevel,
-  {
-    color: string
-    bg: string
-    border: string
-    text: string
-    description: string
-  }
-> = {
-  low: {
-    color: RISK_COLORS.low.solid,
-    bg: RISK_COLORS.low.tintBg,
-    border: RISK_COLORS.low.border,
-    text: RISK_COLORS.low.text,
-    description: RISK_COLORS.low.description,
-  },
-  moderate: {
-    color: RISK_COLORS.moderate.solid,
-    bg: RISK_COLORS.moderate.tintBg,
-    border: RISK_COLORS.moderate.border,
-    text: RISK_COLORS.moderate.text,
-    description: RISK_COLORS.moderate.description,
-  },
-  high: {
-    color: RISK_COLORS.high.solid,
-    bg: RISK_COLORS.high.tintBg,
-    border: RISK_COLORS.high.border,
-    text: RISK_COLORS.high.text,
-    description: RISK_COLORS.high.description,
-  },
-  severe: {
-    color: RISK_COLORS.severe.solid,
-    bg: RISK_COLORS.severe.tintBg,
-    border: RISK_COLORS.severe.border,
-    text: RISK_COLORS.severe.text,
-    description: RISK_COLORS.severe.description,
-  },
-  no_travel: {
-    color: RISK_COLORS.no_travel.solid,
-    bg: RISK_COLORS.no_travel.tintBg,
-    border: RISK_COLORS.no_travel.border,
-    text: RISK_COLORS.no_travel.text,
-    description: RISK_COLORS.no_travel.description,
-  },
-  unknown: {
-    color: RISK_COLORS.unknown.solid,
-    bg: RISK_COLORS.unknown.tintBg,
-    border: RISK_COLORS.unknown.border,
-    text: RISK_COLORS.unknown.text,
-    description: RISK_COLORS.unknown.description,
-  },
 }
 
 /**

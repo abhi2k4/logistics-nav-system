@@ -109,6 +109,7 @@ export interface PlanRequest {
   destination: string
   departureIso: string
   loadWeightLb: number
+  truckLengthFt: number
   sampleIntervalMiles: SampleIntervalMiles
 }
 
@@ -117,6 +118,7 @@ export interface PlanResponse {
   destination: FreightHub
   departureIso: string
   loadWeightLb: number
+  truckLengthFt?: number
   sampleIntervalMiles: SampleIntervalMiles
   routes: RouteOption[]
   recommendedRouteId: string

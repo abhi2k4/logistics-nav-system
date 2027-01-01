@@ -2,13 +2,10 @@ import { buildPreviewPlan } from '../data/corridors'
 import type { PlanRequest, PlanResponse } from '../types/routing'
 import apiClient from './client'
 
-/**
- * Checks Django backend health endpoint.
- */
 export async function checkBackendHealth(): Promise<'connected' | 'offline'> {
   try {
     const res = await apiClient.get<{ status: string }>('/health/', {
-      timeout: 2500,
+      timeout: 3000,
     })
     return res.data?.status === 'ok' ? 'connected' : 'offline'
   } catch {
@@ -17,25 +14,33 @@ export async function checkBackendHealth(): Promise<'connected' | 'offline'> {
 }
 
 /**
- * Calls Django POST /api/routes/ + /api/heatmap/ when implemented.
- * Falls back cleanly to the exact client-side Spotter PDF risk engine
- * over realistic interstate corridor data when the API returns 501 or is offline.
+ * Calls the live Django POST /api/routes/ endpoint (Nominatim + OSRM + batched Open-Meteo).
+ * If the live third-party services are unreachable/offline, falls back with an explicit notice.
  */
 export async function planWeatherRoutes(
   req: PlanRequest,
 ): Promise<PlanResponse> {
   try {
     const res = await apiClient.post<PlanResponse>('/routes/', req, {
-      timeout: 4000,
+      timeout: 22_000,
     })
     if (res.data && Array.isArray(res.data.routes) && res.data.routes.length > 0) {
       return {
         ...res.data,
+        truckLengthFt: req.truckLengthFt,
         dataSource: 'live',
       }
     }
-  } catch {
-    // Graceful fallback while backend endpoints remain stubbed (501)
+    throw new Error('Backend returned an empty route list.')
+  } catch (err) {
+    const detail =
+      err instanceof Error ? err.message : 'Live routing backend unavailable'
+    const preview = buildPreviewPlan(req)
+    return {
+      ...preview,
+      truckLengthFt: req.truckLengthFt,
+      dataSource: 'preview',
+      statusNotice: `Live API unavailable (${detail}) — showing scored preview corridor.`,
+    }
   }
-  return buildPreviewPlan(req)
 }

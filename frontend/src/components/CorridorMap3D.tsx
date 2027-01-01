@@ -42,8 +42,8 @@ interface GeoJSONFeatureCollection {
   features: Array<{
     type: 'Feature'
     geometry:
-      | { type: 'Point'; coordinates: [number, number] }
-      | { type: 'LineString'; coordinates: [number, number][] }
+    | { type: 'Point'; coordinates: [number, number] }
+    | { type: 'LineString'; coordinates: [number, number][] }
     properties: Record<string, string | number>
   }>
 }
@@ -437,20 +437,22 @@ export function CorridorMap3D({
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
-    const makePin = (code: string, city: string, bg: string) => {
+    const makePin = (code: string, city: string, bg: string, textColor = '#fff') => {
       const el = document.createElement('div')
       el.style.cssText = 'display:flex;align-items:center;gap:5px;pointer-events:none;'
-      el.innerHTML = `<div style="width:22px;height:22px;background:${bg};color:#fff;border:2px solid #fff;border-radius:4px;box-shadow:0 2px 8px rgba(15,23,42,0.28);display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:600;">${code}</div>
+      el.innerHTML = `<div style="width:22px;height:22px;background:${bg};color:${textColor};border:2px solid #fff;border-radius:4px;box-shadow:0 2px 8px rgba(15,23,42,0.28);display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:600;">${code}</div>
       <span style="background:#fff;color:#0f172a;border:1px solid #cbd5e1;padding:2px 7px;border-radius:3px;font-size:11px;font-weight:600;box-shadow:0 2px 6px rgba(15,23,42,0.12);white-space:nowrap;">${city}</span>`
       return el
     }
 
     originMarkerRef.current?.remove()
+    // Origin pin: ink-primary dark (#0f172a) — same as --bg-dark in design system
     originMarkerRef.current = new maplibregl.Marker({ element: makePin('A', origin.city, '#0f172a'), anchor: 'left' })
       .setLngLat([origin.lng, origin.lat])
       .addTo(map)
 
     destMarkerRef.current?.remove()
+    // Destination pin: accent blue — same as --accent-blue in design system
     destMarkerRef.current = new maplibregl.Marker({ element: makePin('B', destination.city, '#2563EB'), anchor: 'left' })
       .setLngLat([destination.lng, destination.lat])
       .addTo(map)

@@ -1,3 +1,4 @@
+import { Box, LinearProgress, Stack, Typography } from '@mui/material'
 import { Check, Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
@@ -15,54 +16,46 @@ export function RouteComputeProgress({ intervalMiles }: { intervalMiles: number 
   useEffect(() => {
     const id = window.setInterval(() => {
       setStep((prev) => (prev < STAGES.length - 1 ? prev + 1 : prev))
-    }, 180)
+    }, 240)
     return () => window.clearInterval(id)
   }, [])
 
+  const progressPct = Math.round(((step + 1) / STAGES.length) * 100)
+
   return (
-    <div
-      style={{
-        padding: '16px 14px',
-        background: '#f8fafc',
-        borderBottom: '1px solid var(--border)',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 8,
-      }}
-      role="status"
-      aria-live="polite"
-    >
-      <div className="font-data" style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--ink-muted)', letterSpacing: '0.06em' }}>
+    <Box role="status" aria-live="polite" sx={{ p: 2, bgcolor: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
+      <Typography sx={{ fontFamily: 'var(--font-data)', fontSize: 10.5, fontWeight: 600, color: 'text.secondary', mb: 1 }}>
         COMPUTING CORRIDOR ({intervalMiles} MI INTERVAL)
-      </div>
-      {STAGES.map((label, i) => {
-        const done = i < step
-        const current = i === step
-        return (
-          <div
-            key={label}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              fontSize: 12,
-              color: done || current ? 'var(--ink-primary)' : 'var(--ink-muted)',
-              fontWeight: current ? 500 : 400,
-            }}
-          >
-            <span>{label}</span>
-            {done ? (
-              <Check size={13} color="#22C55E" strokeWidth={2.5} />
-            ) : current ? (
-              <Loader2 size={13} color="#2563EB" className="spin" />
-            ) : (
-              <span className="font-data" style={{ color: '#cbd5e1' }}>
-                –
-              </span>
-            )}
-          </div>
-        )
-      })}
-    </div>
+      </Typography>
+      <LinearProgress variant="determinate" value={progressPct} sx={{ mb: 1.5, height: 4, borderRadius: 2 }} />
+      <Stack spacing={0.75}>
+        {STAGES.map((label, i) => {
+          const done = i < step
+          const current = i === step
+          return (
+            <Stack
+              key={label}
+              direction="row"
+              sx={{
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                fontSize: 12,
+                color: done || current ? 'text.primary' : 'text.secondary',
+                fontWeight: current ? 500 : 400,
+              }}
+            >
+              <span>{label}</span>
+              {done ? (
+                <Check size={13} color="#22C55E" strokeWidth={2.5} />
+              ) : current ? (
+                <Loader2 size={13} color="#2563EB" className="spin" />
+              ) : (
+                <span className="font-data" style={{ color: '#CBD5E1' }}>–</span>
+              )}
+            </Stack>
+          )
+        })}
+      </Stack>
+    </Box>
   )
 }

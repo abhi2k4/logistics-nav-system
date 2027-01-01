@@ -1,3 +1,4 @@
+import { Box, Chip, List, ListItemButton, Stack, Typography } from '@mui/material'
 import { Check } from 'lucide-react'
 import { RISK_COLORS, ROUTE_LINE_STYLES } from '../lib/riskColors'
 import { formatDuration } from '../lib/riskEngine'
@@ -9,16 +10,13 @@ interface RouteComparisonTableProps {
   onSelectRoute: (routeId: string) => void
 }
 
-/**
- * Dense industrial route comparison table (zero rounded card soup, per .kiro §5.3).
- */
 export function RouteComparisonTable({
   routes,
   selectedRouteId,
   onSelectRoute,
 }: RouteComparisonTableProps) {
   return (
-    <div style={{ borderTop: '1px solid var(--border)' }}>
+    <List disablePadding sx={{ borderTop: '1px solid #E2E8F0' }}>
       {routes.map((route) => {
         const isSelected = route.id === selectedRouteId
         const b = route.breakdown
@@ -39,132 +37,106 @@ export function RouteComparisonTable({
         ].filter((s) => s.miles > 0)
 
         return (
-          <button
+          <ListItemButton
             key={route.id}
-            type="button"
+            selected={isSelected}
             onClick={() => onSelectRoute(route.id)}
-            style={{
-              width: '100%',
-              textAlign: 'left',
-              padding: '11px 14px',
-              background: isSelected ? '#f8fafc' : '#ffffff',
-              border: 'none',
-              borderBottom: '1px solid var(--border)',
-              borderLeft: `3px solid ${isSelected ? lineColor : 'transparent'}`,
-              cursor: 'pointer',
+            sx={{
               display: 'flex',
               flexDirection: 'column',
-              gap: 6,
-              transition: 'background 0.12s ease',
+              alignItems: 'stretch',
+              gap: 0.75,
+              px: 1.75,
+              py: 1.25,
+              borderBottom: '1px solid #E2E8F0',
+              borderLeft: `3px solid ${isSelected ? lineColor : 'transparent'}`,
+              '&.Mui-selected': { bgcolor: '#F8FAFC' },
+              '&.Mui-selected:hover': { bgcolor: '#F1F5F9' },
             }}
           >
-            {/* Row 1: Route Identifier + Status */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
-                <span
-                  style={{
-                    width: 10,
-                    height: 3,
-                    background: lineColor,
-                    flexShrink: 0,
-                  }}
-                />
-                <span className="font-data" style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--ink-primary)' }}>
+            <Stack direction="row" spacing={1} sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
+              <Stack direction="row" spacing={1} sx={{ alignItems: 'center', minWidth: 0 }}>
+                <Box sx={{ width: 10, height: 3, bgcolor: lineColor, flexShrink: 0 }} />
+                <Typography sx={{ fontFamily: 'var(--font-data)', fontSize: 11.5, fontWeight: 600 }}>
                   {route.corridorCode}
-                </span>
-                <span style={{ fontSize: 12.5, color: 'var(--ink-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                </Typography>
+                <Typography variant="body2" color="text.secondary" noWrap sx={{ fontSize: 12.5 }}>
                   {route.name}
-                </span>
-              </div>
+                </Typography>
+              </Stack>
 
               {route.isRecommended ? (
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 3,
+                <Chip
+                  size="small"
+                  icon={<Check size={11} />}
+                  label="BEST"
+                  sx={{
+                    height: 20,
                     fontSize: 10,
-                    fontWeight: 600,
-                    padding: '1px 6px',
-                    borderRadius: 2,
-                    background: '#eff6ff',
-                    color: '#1d4ed8',
-                    border: '1px solid #bfdbfe',
-                    flexShrink: 0,
+                    bgcolor: '#EFF6FF',
+                    color: '#1D4ED8',
+                    border: '1px solid #BFDBFE',
+                    '& .MuiChip-icon': { color: '#1D4ED8', ml: 0.5 },
                   }}
-                >
-                  <Check size={10} strokeWidth={2.5} />
-                  BEST
-                </span>
+                />
               ) : (
-                <span className="font-data" style={{ fontSize: 10.5, color: 'var(--ink-muted)' }}>
+                <Typography sx={{ fontFamily: 'var(--font-data)', fontSize: 10.5, color: 'text.secondary' }}>
                   #{route.rank}
-                </span>
+                </Typography>
               )}
-            </div>
+            </Stack>
 
-            {/* Row 2: Tabular Data Metrics */}
-            <div
-              className="font-data"
-              style={{
+            <Box
+              sx={{
                 display: 'grid',
-                gridTemplateColumns: '64px 68px 54px 1fr',
-                gap: 6,
-                fontSize: 11.5,
+                gridTemplateColumns: '64px 78px 56px 1fr',
+                gap: 0.75,
                 alignItems: 'center',
+                fontFamily: 'var(--font-data)',
+                fontSize: 11.5,
               }}
             >
-              <span style={{ fontWeight: 600, color: 'var(--ink-primary)' }}>
+              <Typography component="span" sx={{ fontFamily: 'inherit', fontSize: 'inherit', fontWeight: 600, whiteSpace: 'nowrap' }}>
                 {formatDuration(route.durationMinutes)}
-              </span>
-              <span style={{ color: 'var(--ink-secondary)' }}>
-                {route.distanceMiles.toLocaleString()} mi
-              </span>
-              <span style={{ color: 'var(--ink-secondary)' }}>
+              </Typography>
+              <Typography component="span" sx={{ fontFamily: 'inherit', fontSize: 'inherit', color: 'text.secondary', whiteSpace: 'nowrap' }}>
+                {Math.round(route.distanceMiles).toLocaleString()} mi
+              </Typography>
+              <Typography component="span" sx={{ fontFamily: 'inherit', fontSize: 'inherit', color: 'text.secondary', whiteSpace: 'nowrap' }}>
                 {Math.round(b.peakWindMph)} mph
-              </span>
-              <span
-                style={{
+              </Typography>
+              <Chip
+                size="small"
+                label={maxMeta.shortLabel}
+                sx={{
                   justifySelf: 'end',
-                  fontSize: 10,
-                  fontWeight: 600,
-                  padding: '1px 5px',
-                  borderRadius: 2,
-                  background: maxMeta.tintBg,
+                  height: 19,
+                  fontFamily: 'var(--font-data)',
+                  fontSize: 9.5,
+                  bgcolor: maxMeta.tintBg,
                   color: maxMeta.text,
                   border: `1px solid ${maxMeta.border}`,
                 }}
-              >
-                {maxMeta.shortLabel}
-              </span>
-            </div>
+              />
+            </Box>
 
-            {/* Row 3: Proportional Risk Exposure Strip */}
-            <div style={{ display: 'flex', width: '100%', height: 4, background: '#e2e8f0', gap: 1 }}>
+            <Box sx={{ display: 'flex', width: '100%', height: 4, bgcolor: '#E2E8F0', gap: '1px' }}>
               {segs.map((s) => (
-                <div
-                  key={s.key}
-                  style={{
-                    width: `${(s.miles / total) * 100}%`,
-                    height: '100%',
-                    background: s.color,
-                  }}
-                />
+                <Box key={s.key} sx={{ width: `${(s.miles / total) * 100}%`, height: '100%', bgcolor: s.color }} />
               ))}
-            </div>
+            </Box>
 
-            {/* Row 4: Concrete numeric summary line */}
-            <div style={{ fontSize: 11, color: 'var(--ink-secondary)', display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-              <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <Stack direction="row" spacing={1} sx={{ justifyContent: 'space-between' }}>
+              <Typography variant="caption" color="text.secondary" noWrap>
                 {route.recommendationReason}
-              </span>
-              <span className="font-data" style={{ fontSize: 10.5, color: 'var(--ink-muted)', flexShrink: 0 }}>
+              </Typography>
+              <Typography variant="caption" sx={{ fontFamily: 'var(--font-data)', color: 'text.secondary', flexShrink: 0 }}>
                 avg {b.averageRiskScore.toFixed(2)}
-              </span>
-            </div>
-          </button>
+              </Typography>
+            </Stack>
+          </ListItemButton>
         )
       })}
-    </div>
+    </List>
   )
 }

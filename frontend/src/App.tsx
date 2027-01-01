@@ -1,5 +1,7 @@
+import { AnimatePresence, motion } from 'framer-motion'
 import { AlertTriangle, RotateCcw } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Navigate, Route, Routes, useNavigate, useSearchParams } from 'react-router-dom'
 import './App.css'
 import { CheckpointDataTable } from './components/CheckpointDataTable'
 import { CorridorMap3D } from './components/CorridorMap3D'
@@ -8,6 +10,7 @@ import { ForecastTimelineBar } from './components/ForecastTimelineBar'
 import { RiskRulesModal } from './components/RiskRulesModal'
 import { RouteComparisonTable } from './components/RouteComparisonTable'
 import { RouteComputeProgress } from './components/RouteComputeProgress'
+import { TruckSetupScreen } from './components/TruckSetupScreen'
 import { useBackendHealthQuery, usePlanRoutesMutation } from './hooks/useRouteDispatch'
 import { buildRouteVerdict } from './lib/driverAdvice'
 import { getWeatherImage } from './lib/media'
@@ -25,13 +28,32 @@ function getDefaultDepartureLocal(): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:00`
 }
 
+function parseInterval(raw: string | null): SampleIntervalMiles {
+  if (raw === '10') return 10
+  if (raw === '50') return 50
+  return 25
+}
+
 function App() {
-  const [origin, setOrigin] = useState('Chicago, IL')
-  const [destination, setDestination] = useState('Denver, CO')
-  const [departureLocal, setDepartureLocal] = useState(getDefaultDepartureLocal)
-  const [loadWeightLb, setLoadWeightLb] = useState(38_000)
-  const [sampleIntervalMiles, setSampleIntervalMiles] =
-    useState<SampleIntervalMiles>(25)
+  const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
+
+  const [origin, setOrigin] = useState(() => searchParams.get('origin') || 'Chicago, IL')
+  const [destination, setDestination] = useState(() => searchParams.get('destination') || 'Denver, CO')
+  const [departureLocal, setDepartureLocal] = useState(
+    () => searchParams.get('dep') || getDefaultDepartureLocal(),
+  )
+  const [loadWeightLb, setLoadWeightLb] = useState(() => {
+    const parsed = Number(searchParams.get('load'))
+    return Number.isFinite(parsed) && parsed >= 5000 && parsed <= 48000 ? parsed : 38_000
+  })
+  const [truckLengthFt, setTruckLengthFt] = useState(() => {
+    const parsed = Number(searchParams.get('length'))
+    return Number.isFinite(parsed) && parsed >= 28 && parsed <= 60 ? parsed : 53
+  })
+  const [sampleIntervalMiles, setSampleIntervalMiles] = useState<SampleIntervalMiles>(() =>
+    parseInterval(searchParams.get('interval')),
+  )
 
   const [plan, setPlan] = useState<PlanResponse | null>(null)
   const [selectedRouteId, setSelectedRouteId] = useState<string>('')
@@ -43,7 +65,6 @@ function App() {
   const [showWindFx, setShowWindFx] = useState(true)
   const [rulesOpen, setRulesOpen] = useState(false)
 
-  // TanStack Query backend health check (.kiro §3.1)
   const healthQuery = useBackendHealthQuery()
   const backendStatus: 'checking' | 'connected' | 'offline' =
     healthQuery.isPending
@@ -52,7 +73,6 @@ function App() {
         ? 'connected'
         : 'offline'
 
-  // TanStack Query route mutation (.kiro §3.1)
   const routeMutation = usePlanRoutesMutation((result) => {
     setPlan(result)
     setSelectedRouteId(result.recommendedRouteId)
@@ -61,38 +81,98 @@ function App() {
     setIsPlaying(false)
   })
 
+  const buildQueryString = useCallback(
+    (p: {
+      origin: string
+      destination: string
+      dep: string
+      load: number
+      length: number
+      interval: SampleIntervalMiles
+    }) => {
+      const qs = new URLSearchParams({
+        origin: p.origin,
+        destination: p.destination,
+        dep: p.dep,
+        load: String(p.load),
+        length: String(p.length),
+        interval: String(p.interval),
+      })
+      return qs.toString()
+    },
+    [],
+  )
+
   const runDispatch = useCallback(
     (overrides?: {
       origin?: string
       destination?: string
+      dep?: string
       loadWeightLb?: number
+      truckLengthFt?: number
       sampleIntervalMiles?: SampleIntervalMiles
     }) => {
       const reqOrigin = overrides?.origin ?? origin
       const reqDest = overrides?.destination ?? destination
+      const reqDep = overrides?.dep ?? departureLocal
       const reqLoad = overrides?.loadWeightLb ?? loadWeightLb
+      const reqLen = overrides?.truckLengthFt ?? truckLengthFt
       const reqInterval = overrides?.sampleIntervalMiles ?? sampleIntervalMiles
-      const depIso = new Date(departureLocal).toISOString()
+      const depIso = new Date(reqDep).toISOString()
+
+      const qs = buildQueryString({
+        origin: reqOrigin,
+        destination: reqDest,
+        dep: reqDep,
+        load: reqLoad,
+        length: reqLen,
+        interval: reqInterval,
+      })
+      navigate(`/routes?${qs}`)
 
       routeMutation.mutate({
         origin: reqOrigin,
         destination: reqDest,
         departureIso: depIso,
         loadWeightLb: reqLoad,
+        truckLengthFt: reqLen,
         sampleIntervalMiles: reqInterval,
       })
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [origin, destination, departureLocal, loadWeightLb, sampleIntervalMiles],
+    [origin, destination, departureLocal, loadWeightLb, truckLengthFt, sampleIntervalMiles, navigate, buildQueryString],
   )
 
-  // Load initial Chicago → Denver corridor directly into the map workspace (NO marketing landing page)
+  // Hydrate /routes directly when user refreshes or opens a shared trip URL
+  const didAutoHydrateRef = useRef(false)
   useEffect(() => {
-    runDispatch()
+    if (didAutoHydrateRef.current) return
+    if (window.location.pathname === '/routes') {
+      didAutoHydrateRef.current = true
+      const reqOrigin = searchParams.get('origin') || origin
+      const reqDest = searchParams.get('destination') || destination
+      const reqDep = searchParams.get('dep') || departureLocal
+      const reqLoad = Number(searchParams.get('load')) || loadWeightLb
+      const reqLen = Number(searchParams.get('length')) || truckLengthFt
+      const reqInterval = parseInterval(searchParams.get('interval'))
+      routeMutation.mutate({
+        origin: reqOrigin,
+        destination: reqDest,
+        departureIso: new Date(reqDep).toISOString(),
+        loadWeightLb: reqLoad,
+        truckLengthFt: reqLen,
+        sampleIntervalMiles: reqInterval,
+      })
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Playback loop for 0–48h animated radar & moving truck
+  // Keep /routes query params synced when user tweaks load/length/interval in top bar
+  const handleBackToSetup = useCallback(() => {
+    setIsPlaying(false)
+    navigate('/')
+  }, [navigate])
+
   useEffect(() => {
     if (!isPlaying) return
     const ms = speed === 4 ? 140 : speed === 2 ? 260 : 480
@@ -113,10 +193,16 @@ function App() {
     })
   }
 
-  const handleSelectRoute = useCallback((id: string) => {
-    setSelectedRouteId(id)
-    setActiveCheckpointIndex(null)
-  }, [])
+  const handleSelectRoute = useCallback(
+    (id: string) => {
+      setSelectedRouteId(id)
+      setActiveCheckpointIndex(null)
+      const next = new URLSearchParams(searchParams)
+      next.set('route', id)
+      setSearchParams(next, { replace: true })
+    },
+    [searchParams, setSearchParams],
+  )
 
   const handleSelectCheckpointFromTable = useCallback((index: number, etaHour: number) => {
     setActiveCheckpointIndex(index)
@@ -136,16 +222,51 @@ function App() {
     ? getWeatherImage(selectedRoute.breakdown.dominantWeather)
     : getWeatherImage('clear')
 
-  return (
-    <div className="app-shell">
+  const setupElement = (
+    <TruckSetupScreen
+      origin={origin}
+      destination={destination}
+      departureLocal={departureLocal}
+      loadWeightLb={loadWeightLb}
+      truckLengthFt={truckLengthFt}
+      sampleIntervalMiles={sampleIntervalMiles}
+      loading={routeMutation.isPending}
+      backendStatus={backendStatus}
+      onChangeOrigin={setOrigin}
+      onChangeDestination={setDestination}
+      onSwap={() => {
+        setOrigin(destination)
+        setDestination(origin)
+      }}
+      onChangeDeparture={setDepartureLocal}
+      onChangeLoadWeight={setLoadWeightLb}
+      onChangeTruckLength={setTruckLengthFt}
+      onChangeInterval={setSampleIntervalMiles}
+      onSubmit={() => runDispatch()}
+      onPickPreset={handlePickPreset}
+      onOpenRules={() => setRulesOpen(true)}
+    />
+  )
+
+  const dispatchElement = (
+    <motion.div
+      key="dispatch"
+      initial={{ opacity: 0, scale: 0.99 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, y: 12 }}
+      transition={{ type: 'spring', stiffness: 360, damping: 30 }}
+      className="app-shell"
+    >
       <DispatchTopBar
         origin={origin}
         destination={destination}
         departureLocal={departureLocal}
         loadWeightLb={loadWeightLb}
+        truckLengthFt={truckLengthFt}
         sampleIntervalMiles={sampleIntervalMiles}
         loading={routeMutation.isPending}
         backendStatus={backendStatus}
+        onBackToSetup={handleBackToSetup}
         onChangeOrigin={setOrigin}
         onChangeDestination={setDestination}
         onSwap={() => {
@@ -161,7 +282,6 @@ function App() {
       />
 
       <div className="workspace-grid">
-        {/* Left Functional Dispatch Panel (zero card soup, pure hairline rows) */}
         <aside className="left-panel">
           {routeMutation.isPending && (
             <RouteComputeProgress intervalMiles={sampleIntervalMiles} />
@@ -209,15 +329,8 @@ function App() {
             </div>
           )}
 
-          {!plan && !routeMutation.isPending && !routeMutation.isError && (
-            <div style={{ padding: '20px 14px', fontSize: 12.5, color: 'var(--ink-secondary)' }}>
-              Enter an origin, destination, and load weight above, then click <strong>Route</strong> to evaluate 3 interstate corridors.
-            </div>
-          )}
-
           {plan && selectedRoute && verdict && (
             <>
-              {/* Plain-English Driver Verdict Banner + Compact Documentary Road Sightline */}
               <div
                 style={{
                   background: verdict.bgColor,
@@ -268,7 +381,6 @@ function App() {
                 />
               </div>
 
-              {/* Section Header: Routes Comparison */}
               <div
                 className="font-data"
                 style={{
@@ -283,7 +395,9 @@ function App() {
                 }}
               >
                 <span>ROUTES ({plan.routes.length}) · CLICK TO COMPARE</span>
-                <span>{plan.loadWeightLb.toLocaleString()} LB</span>
+                <span>
+                  {plan.loadWeightLb.toLocaleString()} LB · {plan.truckLengthFt ?? truckLengthFt} FT
+                </span>
               </div>
 
               <RouteComparisonTable
@@ -292,7 +406,6 @@ function App() {
                 onSelectRoute={handleSelectRoute}
               />
 
-              {/* Scrollable Driver Hazard Checkpoint Table */}
               <CheckpointDataTable
                 route={selectedRoute}
                 loadWeightLb={plan.loadWeightLb}
@@ -300,25 +413,24 @@ function App() {
                 onSelectCheckpoint={handleSelectCheckpointFromTable}
               />
 
-              {plan.dataSource === 'preview' && (
-                <div
-                  className="font-data"
-                  style={{
-                    padding: '6px 14px',
-                    fontSize: 10,
-                    color: 'var(--ink-muted)',
-                    background: '#f8fafc',
-                    borderTop: '1px solid var(--border)',
-                  }}
-                >
-                  PREVIEW DATA · API /routes/ returned stub (501)
-                </div>
-              )}
+              <div
+                className="font-data"
+                style={{
+                  padding: '6px 14px',
+                  fontSize: 10,
+                  color: plan.dataSource === 'live' ? '#166534' : 'var(--ink-muted)',
+                  background: plan.dataSource === 'live' ? '#f0fdf4' : '#f8fafc',
+                  borderTop: '1px solid var(--border)',
+                }}
+              >
+                {plan.dataSource === 'live'
+                  ? 'LIVE DATA · OSRM + Open-Meteo batched forecast'
+                  : plan.statusNotice ?? 'PREVIEW DATA'}
+              </div>
             </>
           )}
         </aside>
 
-        {/* Primary 3D Map + Live Wind Particle Stage (70%+ of viewport) */}
         <main className="map-stage">
           {plan && (
             <CorridorMap3D
@@ -340,7 +452,6 @@ function App() {
             />
           )}
 
-          {/* Bottom Floating 0–48h Forecast & Live Cab Readout HUD */}
           {plan && selectedRoute && (
             <div
               style={{
@@ -370,13 +481,38 @@ function App() {
           )}
         </main>
       </div>
+    </motion.div>
+  )
+
+  return (
+    <>
+      <AnimatePresence mode="wait">
+        <Routes>
+          <Route path="/" element={setupElement} />
+          <Route path="/routes" element={dispatchElement} />
+          <Route
+            path="/rules"
+            element={
+              <>
+                {setupElement}
+                <RiskRulesModal
+                  open
+                  loadWeightLb={loadWeightLb}
+                  onClose={() => navigate(-1)}
+                />
+              </>
+            }
+          />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </AnimatePresence>
 
       <RiskRulesModal
         open={rulesOpen}
         loadWeightLb={loadWeightLb}
         onClose={() => setRulesOpen(false)}
       />
-    </div>
+    </>
   )
 }
 
