@@ -91,7 +91,7 @@ export function DispatchTopBar({
               backendStatus === 'connected'
                 ? 'API Connected'
                 : backendStatus === 'checking'
-                  ? 'Checking API'
+                  ? 'Checking API…'
                   : 'Preview Mode'
             }
             sx={{
@@ -103,6 +103,41 @@ export function DispatchTopBar({
               border: `1px solid ${backendStatus === 'connected' ? '#BBF7D0' : '#E2E8F0'}`,
             }}
           />
+          {backendStatus !== 'connected' && (
+            <Chip
+              size="small"
+              icon={
+                <svg
+                  width="11"
+                  height="11"
+                  viewBox="0 0 12 12"
+                  fill="none"
+                  aria-hidden="true"
+                  style={{ flexShrink: 0 }}
+                >
+                  <circle cx="6" cy="6" r="5.25" stroke="#92400E" strokeWidth="1.25" />
+                  <path d="M6 3.5v3" stroke="#92400E" strokeWidth="1.25" strokeLinecap="round" />
+                  <circle cx="6" cy="8.5" r="0.65" fill="#92400E" />
+                </svg>
+              }
+              label={
+                backendStatus === 'checking'
+                  ? 'Backend waking up — first request may take ~30s'
+                  : 'Backend offline — showing scored preview data · first request may take ~30s to wake Render'
+              }
+              sx={{
+                height: 20,
+                fontFamily: 'var(--font-data)',
+                fontSize: 10,
+                bgcolor: '#FFFBEB',
+                color: '#92400E',
+                border: '1px solid #FDE68A',
+                maxWidth: 420,
+                '& .MuiChip-label': { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+                '& .MuiChip-icon': { ml: '6px', mr: '-2px' },
+              }}
+            />
+          )}
         </Stack>
 
         <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>

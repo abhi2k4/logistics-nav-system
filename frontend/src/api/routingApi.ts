@@ -5,7 +5,8 @@ import apiClient from './client'
 export async function checkBackendHealth(): Promise<'connected' | 'offline'> {
   try {
     const res = await apiClient.get<{ status: string }>('/health/', {
-      timeout: 3000,
+      // Render free tier cold start can take ~30s; probe long enough to see it wake.
+      timeout: 35_000,
     })
     return res.data?.status === 'ok' ? 'connected' : 'offline'
   } catch {
@@ -22,7 +23,8 @@ export async function planWeatherRoutes(
 ): Promise<PlanResponse> {
   try {
     const res = await apiClient.post<PlanResponse>('/routes/', req, {
-      timeout: 22_000,
+      // 45s covers the ~30s Render free-tier cold start plus route + weather fetches.
+      timeout: 45_000,
     })
     if (res.data && Array.isArray(res.data.routes) && res.data.routes.length > 0) {
       return {
