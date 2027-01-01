@@ -50,6 +50,12 @@
     display: none !important;
   }
 
+  .homepage-bottom-dock {
+    right: 16px !important;
+    left: 16px !important;
+    bottom: 16px !important;
+  }
+
   .immersive-rail {
     position: relative !important;
     width: 100% !important;

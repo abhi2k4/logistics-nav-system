@@ -42,7 +42,7 @@ describe('App', () => {
       </ThemeProvider>,
     )
     expect(screen.getByText('Weather-Aware Truck Routing')).toBeInTheDocument()
-    expect(screen.getByText('Know the weather risk on every mile before you roll.')).toBeInTheDocument()
+    expect(screen.getByText('Route every mile around the weather.')).toBeInTheDocument()
     expect(screen.getByTestId('preview-corridor-map')).toBeInTheDocument()
     expect(screen.getByTestId('truck-rig-3d')).toBeInTheDocument()
     await waitFor(() => {
