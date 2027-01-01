@@ -7,6 +7,7 @@ import { getRigConfiguration } from '../lib/rigConfig'
 interface TruckRig3DProps {
   truckLengthFt: number
   loadWeightLb: number
+  frameless?: boolean
   compact?: boolean
 }
 
@@ -248,7 +249,12 @@ function createFullAxleAssembly(
   return axle
 }
 
-export function TruckRig3D({ truckLengthFt, loadWeightLb, compact = false }: TruckRig3DProps) {
+export function TruckRig3D({
+  truckLengthFt,
+  loadWeightLb,
+  frameless = false,
+  compact = false,
+}: TruckRig3DProps) {
   const hostRef = useRef<HTMLDivElement | null>(null)
   const targetRef = useRef({ lengthFt: truckLengthFt, loadLb: loadWeightLb })
   const [webglError] = useState(() => {
@@ -301,24 +307,26 @@ export function TruckRig3D({ truckLengthFt, loadWeightLb, compact = false }: Tru
     rimLight.position.set(-14, 7, -10)
     scene.add(rimLight)
 
-    // Shadow-catching transparent ground plane so the truck floats cleanly over the live map!
+    // Shadow-catching transparent ground plane so the truck sits directly ON the map!
     const shadowGround = new THREE.Mesh(
-      new THREE.PlaneGeometry(34, 14),
-      new THREE.ShadowMaterial({ opacity: 0.22 }),
+      new THREE.PlaneGeometry(34, 16),
+      new THREE.ShadowMaterial({ opacity: frameless ? 0.3 : 0.22 }),
     )
     shadowGround.rotation.x = -Math.PI / 2
     shadowGround.receiveShadow = true
     scene.add(shadowGround)
 
-    // Subtle thin dashed road centerline
+    // Subtle thin dashed road centerline (hidden in frameless map mode so tires rest directly on map)
     const dashes: THREE.Mesh[] = []
-    const dashMat = new THREE.MeshBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.35 })
-    for (let i = -5; i <= 5; i++) {
-      const dash = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.07), dashMat)
-      dash.rotation.x = -Math.PI / 2
-      dash.position.set(i * 2.4, 0.005, 0)
-      scene.add(dash)
-      dashes.push(dash)
+    if (!frameless) {
+      const dashMat = new THREE.MeshBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.35 })
+      for (let i = -5; i <= 5; i++) {
+        const dash = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.07), dashMat)
+        dash.rotation.x = -Math.PI / 2
+        dash.position.set(i * 2.4, 0.005, 0)
+        scene.add(dash)
+        dashes.push(dash)
+      }
     }
 
     // Materials
@@ -413,11 +421,60 @@ export function TruckRig3D({ truckLengthFt, loadWeightLb, compact = false }: Tru
       cabGroup.add(arch)
     }
 
-    // Windshield & side windows
+    // Windshield, angled sun-visor eyebrow, wipers & side windows
     const ws = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.78, 1.88), glassMat)
     ws.position.set(0.68, 2.34, 0)
     ws.rotation.z = 0.46
     cabGroup.add(ws)
+
+    const sunVisor = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 2.02), cabPaintMat)
+    sunVisor.position.set(0.56, 2.77, 0)
+    sunVisor.rotation.z = -0.18
+    cabGroup.add(sunVisor)
+    const visorTrim = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.06, 2.02), chromeMat)
+    visorTrim.position.set(0.71, 2.74, 0)
+    cabGroup.add(visorTrim)
+
+    // Twin windshield wipers
+    for (const wz of [-0.42, 0.36]) {
+      const wiper = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.46, 0.025), fenderMat)
+      wiper.position.set(0.84, 2.08, wz)
+      wiper.rotation.set(0.28, 0, 0.46)
+      cabGroup.add(wiper)
+    }
+
+    // Hood-flank air intake canisters & fender spot mirrors
+    for (const sz of [-1, 1]) {
+      const airCan = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.14, 0.14, 0.56, 16),
+        chromeMat,
+      )
+      airCan.position.set(0.72, 1.56, sz * 1.12)
+      cabGroup.add(airCan)
+
+      const hoodMirrorStem = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.015, 0.015, 0.34, 8),
+        chromeMat,
+      )
+      hoodMirrorStem.position.set(1.94, 1.72, sz * 1.06)
+      hoodMirrorStem.rotation.x = sz * 0.42
+      cabGroup.add(hoodMirrorStem)
+      const hoodMirror = new THREE.Mesh(
+        new THREE.SphereGeometry(0.095, 12, 10),
+        chromeMat,
+      )
+      hoodMirror.scale.set(0.55, 0.9, 1)
+      hoodMirror.position.set(1.94, 1.88, sz * 1.18)
+      cabGroup.add(hoodMirror)
+
+      // Sleeper entry grab handle
+      const grab = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.016, 0.016, 0.62, 8),
+        chromeMat,
+      )
+      grab.position.set(-0.42, 1.62, sz * 1.1)
+      cabGroup.add(grab)
+    }
 
     for (const sz of [-1, 1]) {
       const doorWin = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.62, 0.05), glassMat)
@@ -440,6 +497,10 @@ export function TruckRig3D({ truckLengthFt, loadWeightLb, compact = false }: Tru
       const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 2.55, 14), chromeMat)
       stack.position.set(-1.96, 2.25, sz * 0.98)
       cabGroup.add(stack)
+      // Perforated chrome heat shield collar
+      const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.15, 14), aluminumMat)
+      shield.position.set(-1.96, 1.78, sz * 0.98)
+      cabGroup.add(shield)
       const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.24, 14), chromeMat)
       tip.position.set(-2.03, 3.55, sz * 0.98)
       tip.rotation.z = 0.52
@@ -540,6 +601,25 @@ export function TruckRig3D({ truckLengthFt, loadWeightLb, compact = false }: Tru
     trailerBox.castShadow = true
     trailerBox.receiveShadow = true
     trailerPivot.add(trailerBox)
+
+    // Smooth aerodynamic front corner radius extrusions on trailer nose
+    for (const sz of [-1, 1]) {
+      const noseCorner = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.12, 0.12, 2.58, 12),
+        aluminumMat,
+      )
+      noseCorner.position.set(-0.02, 2.38, sz * 1.11)
+      trailerPivot.add(noseCorner)
+    }
+
+    // Small nose-mounted Thermo King refrigeration unit
+    const reefer = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.15, 1.28), trailerWhiteMat)
+    reefer.position.set(0.18, 2.84, 0)
+    reefer.castShadow = true
+    trailerPivot.add(reefer)
+    const reeferGrille = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.56, 0.88), darkSteelMat)
+    reeferGrille.position.set(0.39, 2.88, 0)
+    trailerPivot.add(reeferGrille)
 
     const accentBars: THREE.Mesh[] = []
     for (const sz of [-1, 1]) {
@@ -780,7 +860,7 @@ export function TruckRig3D({ truckLengthFt, loadWeightLb, compact = false }: Tru
       renderer.dispose()
       host.removeChild(renderer.domElement)
     }
-  }, [webglError, compact])
+  }, [webglError, compact, frameless])
 
   const riskTier =
     loadWeightLb > 40_000
@@ -818,49 +898,95 @@ export function TruckRig3D({ truckLengthFt, loadWeightLb, compact = false }: Tru
     >
       <div ref={hostRef} style={{ position: 'absolute', inset: 0 }} />
 
-      {/* Compact DOT Axle & Tire Spec Pill */}
-      <div
-        style={{
-          position: 'absolute',
-          top: 8,
-          left: 10,
-          right: 10,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 6,
-          pointerEvents: 'none',
-        }}
-      >
-        <span
-          className="font-data"
+      {frameless ? (
+        <div
           style={{
-            background: 'rgba(255,255,255,0.92)',
-            border: '1px solid #cbd5e1',
-            borderRadius: 3,
-            padding: '2px 7px',
-            fontSize: 10.5,
-            fontWeight: 600,
-            color: '#0f172a',
+            position: 'absolute',
+            bottom: 8,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            pointerEvents: 'none',
+            whiteSpace: 'nowrap',
           }}
         >
-          {config.label} · {config.axleCode}
-        </span>
-        <span
-          className="font-data"
+          <span
+            className="font-data"
+            style={{
+              background: 'rgba(255,255,255,0.92)',
+              border: '1px solid #cbd5e1',
+              borderRadius: 3,
+              padding: '2px 8px',
+              fontSize: 10.5,
+              fontWeight: 600,
+              color: '#0f172a',
+              boxShadow: '0 2px 6px rgba(15,23,42,0.1)',
+            }}
+          >
+            {config.label} · {config.axleCode} · {config.totalTires} tires
+          </span>
+          <span
+            className="font-data"
+            style={{
+              background: riskTier.tintBg,
+              color: riskTier.text,
+              border: `1px solid ${riskTier.border}`,
+              borderRadius: 3,
+              padding: '2px 7px',
+              fontSize: 10.5,
+              fontWeight: 600,
+              boxShadow: '0 2px 6px rgba(15,23,42,0.08)',
+            }}
+          >
+            {truckLengthFt} ft · {Math.round(loadWeightLb / 1000)}k lb
+          </span>
+        </div>
+      ) : (
+        <div
           style={{
-            background: riskTier.tintBg,
-            color: riskTier.text,
-            border: `1px solid ${riskTier.border}`,
-            borderRadius: 3,
-            padding: '2px 7px',
-            fontSize: 10.5,
-            fontWeight: 600,
+            position: 'absolute',
+            top: 8,
+            left: 10,
+            right: 10,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 6,
+            pointerEvents: 'none',
           }}
         >
-          {config.totalTires} tires · {truckLengthFt} ft
-        </span>
-      </div>
+          <span
+            className="font-data"
+            style={{
+              background: 'rgba(255,255,255,0.92)',
+              border: '1px solid #cbd5e1',
+              borderRadius: 3,
+              padding: '2px 7px',
+              fontSize: 10.5,
+              fontWeight: 600,
+              color: '#0f172a',
+            }}
+          >
+            {config.label} · {config.axleCode}
+          </span>
+          <span
+            className="font-data"
+            style={{
+              background: riskTier.tintBg,
+              color: riskTier.text,
+              border: `1px solid ${riskTier.border}`,
+              borderRadius: 3,
+              padding: '2px 7px',
+              fontSize: 10.5,
+              fontWeight: 600,
+            }}
+          >
+            {config.totalTires} tires · {truckLengthFt} ft
+          </span>
+        </div>
+      )}
     </div>
   )
 }
