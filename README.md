@@ -263,3 +263,9 @@ spotter-assessment/
 - **Open-Meteo forecast horizon**: Covers roughly ~16 days ahead; departure dates beyond the available forecast window surface `unknown` checkpoints and `UNAVAILABLE` on the `0–48h` slider rather than skipping data silently.
 - **Shared-highway time shifting**: Two routes traversing the same milepost can legitimately display different weather when their ETAs differ by hours — surfaced directly in each popup's `SAME HIGHWAY ON OTHER ROUTES (ETA SHIFT)` comparison block.
 - **No persistence or auth**: Stateless route computation per the assessment scope (only short-lived in-memory weather caching is used).
+
+---
+
+## License
+
+Licensed under the [GNU General Public License v3.0 (GPL-3.0)](LICENSE).

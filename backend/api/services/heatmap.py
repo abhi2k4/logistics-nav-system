@@ -12,8 +12,8 @@ def build_heatmap_slices(
     departure_dt: datetime,
     load_weight_lbs: float,
     truck_length_ft: float = 53.0,
-    rows: int = 5,
-    cols: int = 7,
+    rows: int = 4,
+    cols: int = 5,
     hours: int = 48,
 ) -> list[dict]:
     """Build batched 0–48 hour corridor heatmap slices using numeric risk scoring."""
