@@ -13,6 +13,7 @@ import { RouteComparisonTable } from './components/RouteComparisonTable'
 import { RouteComputeProgress } from './components/RouteComputeProgress'
 import { TruckSetupScreen } from './components/TruckSetupScreen'
 import { useBackendHealthQuery, usePlanRoutesMutation } from './hooks/useRouteDispatch'
+import { useBackendWakeMonitor } from './hooks/useBackendWakeMonitor'
 import { buildRouteVerdict } from './lib/driverAdvice'
 import { getWeatherImage } from './lib/media'
 import type {
@@ -73,6 +74,8 @@ function App() {
       : healthQuery.data === 'connected'
         ? 'connected'
         : 'offline'
+
+  const wakeCountdown = useBackendWakeMonitor(backendStatus)
 
   const routeMutation = usePlanRoutesMutation((result) => {
     setPlan(result)
@@ -251,6 +254,7 @@ function App() {
       sampleIntervalMiles={sampleIntervalMiles}
       loading={routeMutation.isPending}
       backendStatus={backendStatus}
+      wakeCountdown={wakeCountdown}
       onChangeOrigin={setOrigin}
       onChangeDestination={setDestination}
       onSwap={() => {
@@ -285,6 +289,7 @@ function App() {
         sampleIntervalMiles={sampleIntervalMiles}
         loading={routeMutation.isPending}
         backendStatus={backendStatus}
+        wakeCountdown={wakeCountdown}
         onBackToSetup={handleBackToSetup}
         onChangeOrigin={setOrigin}
         onChangeDestination={setDestination}

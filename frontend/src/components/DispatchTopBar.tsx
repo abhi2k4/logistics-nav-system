@@ -28,6 +28,7 @@ interface DispatchTopBarProps {
   sampleIntervalMiles: SampleIntervalMiles
   loading: boolean
   backendStatus: 'connected' | 'offline' | 'checking'
+  wakeCountdown: number | null
   onBackToSetup: () => void
   onChangeOrigin: (v: string) => void
   onChangeDestination: (v: string) => void
@@ -49,6 +50,7 @@ export function DispatchTopBar({
   sampleIntervalMiles,
   loading,
   backendStatus,
+  wakeCountdown,
   onBackToSetup,
   onChangeOrigin,
   onChangeDestination,
@@ -104,39 +106,33 @@ export function DispatchTopBar({
             }}
           />
           {backendStatus !== 'connected' && (
-            <Chip
-              size="small"
-              icon={
-                <svg
-                  width="11"
-                  height="11"
-                  viewBox="0 0 12 12"
-                  fill="none"
-                  aria-hidden="true"
-                  style={{ flexShrink: 0 }}
-                >
-                  <circle cx="6" cy="6" r="5.25" stroke="#92400E" strokeWidth="1.25" />
-                  <path d="M6 3.5v3" stroke="#92400E" strokeWidth="1.25" strokeLinecap="round" />
-                  <circle cx="6" cy="8.5" r="0.65" fill="#92400E" />
-                </svg>
-              }
-              label={
-                backendStatus === 'checking'
-                  ? 'Backend waking up — first request may take ~30s'
-                  : 'Backend offline — showing scored preview data · first request may take ~30s to wake Render'
-              }
+            <Box
               sx={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                px: '8px',
                 height: 20,
-                fontFamily: 'var(--font-data)',
-                fontSize: 10,
                 bgcolor: '#FFFBEB',
-                color: '#92400E',
                 border: '1px solid #FDE68A',
-                maxWidth: 420,
-                '& .MuiChip-label': { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-                '& .MuiChip-icon': { ml: '6px', mr: '-2px' },
+                borderRadius: '10px',
+                flexShrink: 0,
               }}
-            />
+            >
+              <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true" style={{ flexShrink: 0 }}>
+                <circle cx="6" cy="6" r="5.25" stroke="#92400E" strokeWidth="1.25" />
+                <path d="M6 3.5v3" stroke="#92400E" strokeWidth="1.25" strokeLinecap="round" />
+                <circle cx="6" cy="8.5" r="0.65" fill="#92400E" />
+              </svg>
+              <Typography
+                component="span"
+                sx={{ fontFamily: 'var(--font-data)', fontSize: 10, color: '#92400E', whiteSpace: 'nowrap' }}
+              >
+                {backendStatus === 'checking'
+                  ? `Backend waking up — auto-reload in ${wakeCountdown ?? 32}s`
+                  : `Backend offline — preview data shown · reloading in ${wakeCountdown ?? 32}s`}
+              </Typography>
+            </Box>
           )}
         </Stack>
 
